@@ -19,6 +19,8 @@
   import SpaceListItem from '#lib/components/shared-components/collection-selection/space-list-item.svelte';
   import SpacePoolListItem from '#lib/components/shared-components/collection-selection/space-pool-list-item.svelte';
   import { MAX_SPACE_ASSETS_PER_REQUEST } from '#lib/constants.ts';
+  import { createAlbumInSpace } from '#lib/gallery/album/create-album-in-space.ts';
+  import NewSpaceAlbumListItem from '#lib/gallery/folders/NewSpaceAlbumListItem.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { createAlbumMutation } from '#lib/queries/album.query.ts';
   import { executeMutation } from '#lib/queries/client.ts';
@@ -56,9 +58,16 @@
     linked to the caller's writable spaces, and shows a hint explaining the narrower list.
     */
     assetIds?: string[];
+    /**
+    #939: offer every destination, also those that refuse part of `assetIds`, and show on each row how many it
+    accepts. Each space also offers a new album linked to it, named `newAlbumName`: the one place that takes other
+    members' photos when no album is linked yet. `spaceAcceptedCount` is how many a space itself takes. The caller
+    must report what was refused.
+    */
+    everyDestination?: { newAlbumName: string; spaceAcceptedCount: number };
   }
 
-  let { assetCount, onClose, restrictToSpaceId, assetIds }: Props = $props();
+  let { assetCount, onClose, restrictToSpaceId, assetIds, everyDestination }: Props = $props();
 
   let albums = $state<AlbumResponseDto[]>([]);
   // Space-linked albums the caller has no `album_user` row for, fetched only for a non-shareable selection.
@@ -70,6 +79,8 @@
   // Album id → accepted asset count from `POST /albums/add-targets`; null = not resolved (no filtering).
   let acceptedCounts = $state<Record<string, number> | null>(null);
   let shareableCount = $state<number | null>(null);
+  // Space id → how many a new album linked to it accepts; a space left out takes only `shareableCount`.
+  let newAlbumCounts = $state<Record<string, number>>({});
   let spaces = $state<SharedSpaceResponseDto[]>([]);
   let loading = $state(true);
   let search = $state('');
@@ -83,12 +94,14 @@
   const includesNonShareable = $derived(
     !restricted && assetIds !== undefined && shareableCount !== null && shareableCount < assetIds.length,
   );
-  const showSpaces = $derived(!restricted && !includesNonShareable && assetCount <= MAX_SPACE_ASSETS_PER_REQUEST);
+  const showSpaces = $derived(
+    !!everyDestination || (!restricted && !includesNonShareable && assetCount <= MAX_SPACE_ASSETS_PER_REQUEST),
+  );
   const currentUserId = $derived(authManager.authenticated ? (authManager.user?.id ?? null) : null);
 
   const albumCollections = $derived(
     [...albums, ...linkedAlbums, ...(search.trim() ? searchLinkedAlbums : [])]
-      .filter((album) => acceptedCounts === null || (acceptedCounts[album.id] ?? 0) > 0)
+      .filter((album) => everyDestination || acceptedCounts === null || (acceptedCounts[album.id] ?? 0) > 0)
       .map((a) => albumToCollection(a)),
   );
   const spaceCollections = $derived(
@@ -105,6 +118,7 @@
   let spaceAlbumCache = $state<Record<string, PickerCollection[]>>({});
   // Guards duplicate requests; nothing renders from it. `SvelteSet` rather than a plain `Set`
   // because svelte/prefer-svelte-reactivity forbids mutable built-in Sets in components.
+  let creatingSpaceAlbum = false;
   const spaceAlbumsInFlight = new SvelteSet<string>();
   const expandedSpaceAlbums = $derived(expandedSpaceId === null ? undefined : spaceAlbumCache[expandedSpaceId]);
 
@@ -113,15 +127,46 @@
     converter.toModalRows(search, recentCollections, allCollections, selectedRowIndex, multiSelectedKeys, {
       showSpaces,
       // A brand-new album is personal: it takes only the shareable part of the selection.
-      allowCreate: !restricted && !(includesNonShareable && shareableCount === 0),
+      allowCreate: !!everyDestination || (!restricted && !(includesNonShareable && shareableCount === 0)),
       // Restricted mode never lists spaces, so the default "no albums or spaces" wording
       // would name a collection type that was never on offer.
       emptyText: restricted ? $t('no_albums_in_space_yet') : includesNonShareable ? $t('no_albums_found') : undefined,
       noMatchText: restricted || includesNonShareable ? $t('no_albums_found') : undefined,
       expandedSpaceId,
       expandedSpaceAlbums,
+      newAlbumInSpace: !!everyDestination,
     }),
   );
+  /** With `everyDestination`: how many of the assets this row takes, once some row is known to refuse a part. */
+  const acceptedByRow = (row: CollectionModalRow): number | undefined => {
+    if (!everyDestination || shareableCount === null) {
+      return;
+    }
+    const { spaceAcceptedCount } = everyDestination;
+    if (shareableCount === assetCount && spaceAcceptedCount === assetCount) {
+      return;
+    }
+    switch (row.type) {
+      case CollectionModalRowType.NEW_ALBUM: {
+        return shareableCount;
+      }
+      case CollectionModalRowType.NEW_SPACE:
+      case CollectionModalRowType.SPACE_POOL_CHILD: {
+        return spaceAcceptedCount;
+      }
+      case CollectionModalRowType.NEW_SPACE_ALBUM: {
+        return row.collection && (newAlbumCounts[row.collection.id] ?? shareableCount);
+      }
+      case CollectionModalRowType.COLLECTION_ITEM: {
+        // A space row opens; its count is on the rows below it.
+        return row.collection?.kind === 'album' ? (acceptedCounts?.[row.collection.id] ?? 0) : undefined;
+      }
+      default: {
+        return;
+      }
+    }
+  };
+
   const selectableRowCount = $derived(rows.filter((row) => isSelectableRowType(row.type)).length);
 
   onMount(async () => {
@@ -163,17 +208,21 @@
   resolved too.
   */
   const resolveAddTargets = async (ids: string[]) => {
+    const writableSpaces = spaces.filter((space) => isWritableSpace(space, currentUserId));
     const own = await getAlbumAddTargets({
-      albumAddTargetsDto: { albumIds: albums.map(({ id }) => id), assetIds: ids },
+      albumAddTargetsDto: {
+        albumIds: albums.map(({ id }) => id),
+        assetIds: ids,
+        ...(everyDestination && { spaceIds: writableSpaces.map(({ id }) => id) }),
+      },
     });
     const counts = Object.fromEntries(
       own.albums.map(({ albumId, acceptedAssetCount }) => [albumId, acceptedAssetCount]),
     );
 
     let extra: AlbumResponseDto[] = [];
-    if (own.shareableAssetCount < ids.length) {
-      const writable = spaces.filter((space) => isWritableSpace(space, currentUserId));
-      const perSpace = await Promise.all(writable.map((space) => fetchSpaceAlbums(space.id)));
+    if (own.shareableAssetCount < ids.length || everyDestination) {
+      const perSpace = await Promise.all(writableSpaces.map((space) => fetchSpaceAlbums(space.id)));
       // An album linked to several spaces comes back once per space; keep the first copy.
       for (const album of perSpace.flat()) {
         if ([...albums, ...extra].some(({ id }) => id === album.id)) {
@@ -194,6 +243,9 @@
 
     linkedAlbums = extra;
     acceptedCounts = counts;
+    newAlbumCounts = Object.fromEntries(
+      (own.spaces ?? []).map(({ spaceId, acceptedAssetCount }) => [spaceId, acceptedAssetCount]),
+    );
     shareableCount = own.shareableAssetCount;
   };
 
@@ -382,6 +434,18 @@
     }
   };
 
+  const onNewSpaceAlbum = async (space: PickerCollection) => {
+    if (creatingSpaceAlbum || !everyDestination) {
+      return;
+    }
+    creatingSpaceAlbum = true;
+    const album = await createAlbumInSpace(space.id, everyDestination.newAlbumName);
+    creatingSpaceAlbum = false;
+    if (album) {
+      onClose([albumToCollection(album)]);
+    }
+  };
+
   const onNewSpace = async (name: string) => {
     if (!isValidNewSpaceName(name)) {
       return;
@@ -407,6 +471,12 @@
       case CollectionModalRowType.NEW_SPACE: {
         if (isValidNewSpaceName(search)) {
           await onNewSpace(search);
+        }
+        break;
+      }
+      case CollectionModalRowType.NEW_SPACE_ALBUM: {
+        if (item.collection) {
+          await onNewSpaceAlbum(item.collection);
         }
         break;
       }
@@ -492,6 +562,14 @@
             <Icon icon={mdiInformationOutline} size="1rem" />
             <span>{$t('add_to_collection_restricted_to_space')}</span>
           </div>
+        {:else if everyDestination && includesNonShareable}
+          <div
+            class="flex items-center gap-2 px-6 py-2 text-sm text-gray-500 dark:text-gray-400"
+            data-testid="other-owners-notice"
+          >
+            <Icon icon={mdiInformationOutline} size="1rem" class="shrink-0" />
+            <span>{$t('folder_add_other_owners_hint')}</span>
+          </div>
         {:else if includesNonShareable}
           <div
             class="flex items-center gap-2 px-6 py-2 text-sm text-gray-500 dark:text-gray-400"
@@ -521,6 +599,14 @@
             {:else if row.type === CollectionModalRowType.MESSAGE}
               <!-- ps-11 lines the child up with the album children's thumbnails (ps-9 wrapper + p-2). -->
               <p class={['py-1 text-sm', row.indented ? 'ps-11 pe-5' : 'px-5']}>{row.text}</p>
+            {:else if row.type === CollectionModalRowType.NEW_SPACE_ALBUM && row.collection}
+              {const collection = $derived(row.collection)}
+              <NewSpaceAlbumListItem
+                spaceId={collection.id}
+                albumName={everyDestination?.newAlbumName ?? ''}
+                selected={row.selected || false}
+                onClick={() => void onNewSpaceAlbum(collection)}
+              />
             {:else if row.type === CollectionModalRowType.SPACE_POOL_CHILD && row.collection}
               {const collection = $derived(row.collection)}
               <SpacePoolListItem
@@ -556,6 +642,12 @@
                   />
                 {/if}
               </div>
+            {/if}
+            {const accepted = $derived(acceptedByRow(row))}
+            {#if accepted !== undefined}
+              <p class={['-mt-2 pb-2 text-xs text-gray-500 dark:text-gray-400', row.indented ? 'ps-19' : 'ps-22']}>
+                {$t('folder_add_accepted_count', { values: { accepted, total: assetCount } })}
+              </p>
             {/if}
           {/each}
         </div>

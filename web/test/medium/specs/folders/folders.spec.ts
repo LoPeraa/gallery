@@ -49,4 +49,27 @@ test.describe('folders', () => {
     await expect(app.viewer.root).toBeHidden();
     await expect.poll(app.folders.currentScrollTop).toBe(scrollTopBefore);
   });
+
+  test('a card menu adds the folder and its subfolders to an album', async ({ page, data, api }) => {
+    const album = factory.album({ albumName: 'Holidays' });
+    data.addAlbums(album);
+    const inside = [
+      factory.asset({ originalPath: '/library/trip/a.jpg' }),
+      factory.asset({ originalPath: '/library/trip/day 1/b.jpg' }),
+    ];
+    data.addAssets([...inside, factory.asset({ originalPath: '/library/trips/c.jpg' })]);
+    await page.goto(Route.folders({ path: '/library' }));
+
+    await page.getByRole('button', { name: 'folder_add_menu' }).first().click();
+    await page.getByRole('menuitem', { name: 'folder_add_to_album_or_space' }).click();
+    await page
+      .getByRole('button', { name: /Holidays/ })
+      .first()
+      .click();
+
+    await expect.poll(() => api.addAssetsToAlbum.calls).toHaveLength(1);
+    const [{ body }] = api.addAssetsToAlbum.calls;
+    expect(body.ids.toSorted()).toEqual(inside.map(({ id }) => id).toSorted());
+    expect(api.addAssetsToAlbum).toHaveBeenCalledWith({ params: { id: album.id }, body });
+  });
 });

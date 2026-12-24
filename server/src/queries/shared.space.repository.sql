@@ -192,6 +192,56 @@ where
 group by
   "link"."albumId"
 
+-- SharedSpaceRepository.getContributableAssetCountsBySpace
+select
+  "link"."spaceId" as "spaceId",
+  count(distinct "asset"."id") as "count"
+from
+  "shared_space_member" as "link"
+  inner join "asset" on "asset"."id" in ($1)
+  and "asset"."deletedAt" is null
+  and "asset"."ownerId" != $2
+  and "asset"."visibility" in ($3, $4)
+where
+  "link"."spaceId" in ($5)
+  and "link"."userId" = $6
+  and "link"."role" in ($7, $8)
+  and (
+    exists (
+      select
+        1 as "x"
+      from
+        "shared_space_asset" as "sd"
+      where
+        "sd"."spaceId" = "link"."spaceId"
+        and "sd"."assetId" = "asset"."id"
+    )
+    or exists (
+      select
+        1 as "x"
+      from
+        "shared_space_library" as "sl"
+      where
+        "sl"."spaceId" = "link"."spaceId"
+        and "sl"."libraryId" = "asset"."libraryId"
+        and "asset"."isOffline" = $9
+    )
+    or exists (
+      select
+        1 as "x"
+      from
+        "shared_space_album" as "sa2"
+        inner join "album_asset" as "aa2" on "aa2"."albumId" = "sa2"."albumId"
+        inner join "album" as "al2" on "al2"."id" = "sa2"."albumId"
+        and "al2"."deletedAt" is null
+      where
+        "sa2"."spaceId" = "link"."spaceId"
+        and "aa2"."assetId" = "asset"."id"
+    )
+  )
+group by
+  "link"."spaceId"
+
 -- SharedSpaceRepository.getMemberSpaceIdsLinkingAlbum
 select
   "shared_space_album"."spaceId"

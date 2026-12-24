@@ -9,6 +9,7 @@ const AlbumAddTargetsSchema = z
   .object({
     albumIds: z.array(z.uuidv4()).describe('Candidate album IDs'),
     assetIds: z.array(z.uuidv4()).describe('Asset IDs the caller wants to add'),
+    spaceIds: z.array(z.uuidv4()).optional().describe('Spaces in which the caller may create a new album'),
   })
   .meta({ id: 'AlbumAddTargetsDto' });
 
@@ -22,6 +23,16 @@ const AlbumAddTargetSchema = z
   })
   .meta({ id: 'AlbumAddTargetDto' });
 
+const SpaceNewAlbumTargetSchema = z
+  .object({
+    spaceId: z.string().describe('Space ID'),
+    acceptedAssetCount: z
+      .int()
+      .min(0)
+      .describe('How many of the requested assets a new album linked to this space would accept'),
+  })
+  .meta({ id: 'SpaceNewAlbumTargetDto' });
+
 const AlbumAddTargetsResponseSchema = z
   .object({
     albums: z
@@ -31,6 +42,12 @@ const AlbumAddTargetsResponseSchema = z
       .int()
       .min(0)
       .describe('How many of the requested assets the caller may place in any album, including a new one'),
+    spaces: z
+      .array(SpaceNewAlbumTargetSchema)
+      .optional()
+      .describe(
+        'Requested spaces where a new linked album would also take assets the caller may not share. Any other album takes shareableAssetCount. Absent when no spaceIds were sent',
+      ),
   })
   .meta({ id: 'AlbumAddTargetsResponseDto' });
 
