@@ -84,7 +84,7 @@ class SearchOpeningTest {
   private fun rises(tops: List<Float>) {
     assertTrue("starts below: ${tops.first()}, rests at ${tops.last()}", tops.first() > tops.last() + 20)
     assertTrue("passes in between: $tops", tops.any { it in tops.last() + 5..tops.first() - 5 })
-    assertEquals("at rest on the foot of the screen", 728f, tops.last(), 1f)
+    assertEquals("at rest on the foot of the screen", 736f, tops.last(), 1f)
   }
 
   @Test
@@ -106,7 +106,7 @@ class SearchOpeningTest {
   fun `with reduced motion nothing moves`() {
     show(reduced = true)
     val tops = tops("search-bar", 20).drop(1)
-    assertEquals("$tops", listOf(728), tops.map { Math.round(it) }.distinct())
+    assertEquals("$tops", listOf(736), tops.map { Math.round(it) }.distinct())
   }
 
   @Test

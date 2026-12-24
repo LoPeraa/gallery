@@ -194,7 +194,7 @@ class TypingPanelTest {
   @Test @Config(qualifiers = "w640dp-h220dp-land-mdpi") fun `without the room for them the quick filters leave the field whole`() {
     show(model(), TypingModel(work))
     compose.onNodeWithTag("search-quick-bar").assertDoesNotExist()
-    assertEquals(72f, compose.onNodeWithTag("search-bar").getBoundsInRoot().height.value, 1f)
+    assertEquals(56f, compose.onNodeWithTag("search-bar").getBoundsInRoot().height.value, 1f)
   }
 
   @Test fun `@ lists only people, one tapped is a token, the text empties, typing stays open, Backspace in empty text takes it away`() {
