@@ -58,6 +58,15 @@ test.describe('folders', () => {
       factory.asset({ originalPath: '/library/trip/day 1/b.jpg' }),
     ];
     data.addAssets([...inside, factory.asset({ originalPath: '/library/trips/c.jpg' })]);
+    api.on({
+      getAlbumAddTargets: ({ body }) => ({
+        json: {
+          albums: body.albumIds.map((albumId) => ({ albumId, acceptedAssetCount: inside.length })),
+          shareableAssetCount: inside.length,
+          spaces: [],
+        },
+      }),
+    });
     await page.goto(Route.folders({ path: '/library' }));
 
     await page.getByRole('button', { name: 'folder_add_menu' }).first().click();
