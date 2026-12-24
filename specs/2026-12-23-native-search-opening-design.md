@@ -1,6 +1,6 @@
 # Opening search in the native apps
 
-**Status:** implemented on Android; written for iOS, not yet built or run · **Scope:** `gallery-ios/`, `gallery-android/`,
+**Status:** implemented on both; not yet tried on a real device · **Scope:** `gallery-ios/`, `gallery-android/`,
 the user docs. No server, string or fixture change · **Discussion:** #1424
 
 ## Problem
@@ -37,12 +37,12 @@ room until the keyboard goes; Return, a swipe of the system's or picking a filte
 
 ## How
 
-| | iOS | Android |
-| --- | --- | --- |
-| Keyboard | `ShellModel.searchStarted`, called by `startSearch` only where it opens a session; the app sets `isTyping` | `PageSearch.typing` around the dock's start: `TypingModel.want()` only where a session opened. Asked for on a list's page it would stay set, and the next search of photos would take it |
-| Quick filters | `SearchLayer`, by `TypingModel.isUntouched` | `SearchControls` |
-| Round button | `SearchSessionModel.leavesAtOnce` | `SearchBar` |
-| Entrance | the transition moves to `SearchOverlay`, animated on the session being there | `Modifier.rising()`, shared with `ListSearchBar` |
+|               | iOS                                                                                                        | Android                                                                                                                                                                                  |
+| ------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keyboard      | `ShellModel.searchStarted`, called by `startSearch` only where it opens a session; the app sets `isTyping` | `PageSearch.typing` around the dock's start: `TypingModel.want()` only where a session opened. Asked for on a list's page it would stay set, and the next search of photos would take it |
+| Quick filters | `SearchLayer`, by `TypingModel.isUntouched`                                                                | `SearchControls`                                                                                                                                                                         |
+| Round button  | `SearchSessionModel.leavesAtOnce`                                                                          | `SearchBar`                                                                                                                                                                              |
+| Entrance      | the transition moves to `SearchOverlay`, animated on the session being there                               | `Modifier.rising()`, shared with `ListSearchBar`                                                                                                                                         |
 
 ## Tests
 

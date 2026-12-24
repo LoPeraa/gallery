@@ -263,7 +263,7 @@ fun SearchControls(
         exit = slideOutVertically(policy.movement(Spring.ChromeOut)) { it / 2 } + fadeOut(policy.fade()),
       ) { selectionBar?.invoke() }
       AnimatedVisibility(
-        selected == 0 && hasRoom && (!ui.isOpen || (text.isEmpty() && panel == null)), Modifier.padding(start = 16.dp, top = 2.dp),
+        selected == 0 && hasRoom && (!ui.isOpen || (text.isEmpty() && panel == null)), Modifier.padding(start = 16.dp, top = 8.dp),
         // Its height comes and goes with it: the panel on it does not jump as it takes its place.
         enter = expandVertically(policy.movement(Spring.ChromeOut), Alignment.Top, clip = false) + fadeIn(policy.fade()),
         exit = shrinkVertically(policy.movement(Spring.ChromeOut), Alignment.Top, clip = false) + fadeOut(policy.fade()),
@@ -321,7 +321,7 @@ private fun hasRoomForQuickBar(): Boolean {
 }
 
 /** The page's title and the status bar, the quick bar, the field. */
-private val WITH_QUICK_BAR = (74 + 24 + 58 + 72).dp
+private val WITH_QUICK_BAR = (74 + 24 + 64 + 72).dp
 
 /** Rises into place and fades in as search opens, once; with reduced motion it only fades. */
 @Composable
