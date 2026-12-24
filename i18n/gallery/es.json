@@ -1955,7 +1955,6 @@
   "search_not_searched_here": "{count, plural, one {{names} no se busca aquí} other {{names} no se buscan aquí}}",
   "search_open_palette": "Abrir la paleta",
   "search_or_act_on": "Busca o actúa sobre {count}",
-  "search_recently_opened": "Abiertos recientemente",
   "search_relevance_position": "{index} de {total}",
   "search_return_hint": "Intro ejecuta esto",
   "search_searching_here": "Estás buscando aquí",

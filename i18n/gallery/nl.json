@@ -1957,7 +1957,6 @@
   "search_not_searched_here": "{count, plural, one {{names} wordt hier niet gezocht} other {{names} worden hier niet gezocht}}",
   "search_open_palette": "Palet openen",
   "search_or_act_on": "Zoeken of iets doen met {count}",
-  "search_recently_opened": "Recent geopend",
   "search_relevance_position": "{index} van {total}",
   "search_return_hint": "Enter voert dit uit",
   "search_searching_here": "Je zoekt hier",
