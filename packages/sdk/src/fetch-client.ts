@@ -3627,6 +3627,8 @@ export type SearchResponseDto = {
 export type SearchOptionsRequestDto = {
     /** Scope to these albums (browse mode: at most one) */
     albumIds?: string[];
+    /** Filter by aspect class: an asset matches when it is in any of them */
+    aspectClasses?: AssetAspectClass[];
     /** Filter by city */
     city?: string | null;
     /** Filter by country */
@@ -3686,6 +3688,11 @@ export type SearchOptionsRequestDto = {
     withSharedSpaces?: boolean;
     /** Browse mode: count only the primary asset of each stack, as on /timeline/buckets */
     withStacked?: boolean;
+};
+export type SearchOptionsAspectClassDto = {
+    aspectClass: AssetAspectClass;
+    /** Matching assets of this aspect class */
+    count: number;
 };
 export type SearchOptionsAvailabilityDto = {
     /** Whether any asset matches every active filter */
@@ -3783,6 +3790,8 @@ export type TimeBucketsResponseDto = {
     timeBucket: string;
 };
 export type SearchOptionsResponseDto = {
+    /** Aspect classes present, ignoring the aspect class filter */
+    aspectClasses?: SearchOptionsAspectClassDto[];
     /** The chip row: whether each list has any option (as the list itself, ignoring its own filter) and the #910 flags */
     availability?: SearchOptionsAvailabilityDto;
     /** Camera makes and their models, ignoring the camera filter; most assets first */
@@ -3909,6 +3918,8 @@ export type SmartSearchDto = {
     createdBefore?: string;
     /** Cursor for the next page of results */
     cursor?: string;
+    /** Filter by description text */
+    description?: string;
     filter?: SearchFilter;
     /** Filter by encoded status */
     isEncoded?: boolean;
@@ -3937,6 +3948,8 @@ export type SmartSearchDto = {
     ocr?: string;
     /** Sort order (omit for relevance) */
     order?: AssetOrder;
+    /** Filter by original file name */
+    originalFileName?: string;
     /** Filter by asset owner (contributor). Narrows within the current scope; never widens it. */
     ownerId?: string;
     /** Page number */
@@ -13853,7 +13866,8 @@ export enum SearchOptionsDimension {
     Places = "places",
     Cameras = "cameras",
     Ratings = "ratings",
-    MediaTypes = "mediaTypes"
+    MediaTypes = "mediaTypes",
+    AspectClasses = "aspectClasses"
 }
 export enum SearchSuggestionType {
     Country = "country",
