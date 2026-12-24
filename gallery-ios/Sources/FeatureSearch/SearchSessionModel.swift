@@ -117,7 +117,7 @@ public final class SearchSessionModel {
   public func follow(_ now: SearchSession?, grid: TimelineModel?) {
     let was = session
     session = now
-    if was != now { typing.follow(from: was, to: now) }
+    if was != nil, now == nil { typing.ended() }
     guard let now else {
       isTyping = false
       // ✕, back, another tab: the page's own photos, where they stood before.
