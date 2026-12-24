@@ -2,6 +2,7 @@
   import OnEvents from '#lib/components/OnEvents.svelte';
   import ActiveFiltersBar from '#lib/components/filter-panel/active-filters-bar.svelte';
   import FilterPanel from '#lib/components/filter-panel/filter-panel.svelte';
+  import type { PinnedFilterChip } from '#lib/components/filter-panel/filter-panel.ts';
   import FilterToolbar from '#lib/components/filter-panel/filter-toolbar.svelte';
   import SmartSearchResults from '#lib/components/search/smart-search-results.svelte';
   import LibraryViewFilter from '#lib/gallery/library-view/LibraryViewFilter.svelte';
@@ -40,6 +41,8 @@
     isFilteredEmpty?: boolean;
     /** Render as the route's `<main>` with this class, so the upstream `<Timeline>` keeps its place. */
     mainClass?: string;
+    /** Chips the page adds in front of the filters (Clear all leaves them). */
+    pinned?: PinnedFilterChip[];
     /** Content after the timeline column inside `<main>` (absolutely positioned overlays). */
     overlay?: Snippet;
   }
@@ -60,11 +63,12 @@
     isFilteredEmpty = false,
     mainClass,
     overlay,
+    pinned = [],
   }: Props = $props();
 
   const selecting = $derived(assetMultiSelectManager.selectionActive);
   const pickerOpen = $derived(!!picker && picking);
-  const pinnedChips = $derived(controller.libraryViewActive ? libraryViewChips() : []);
+  const pinnedChips = $derived([...pinned, ...(controller.libraryViewActive ? libraryViewChips() : [])]);
 </script>
 
 {#snippet libraryViewSection()}
@@ -123,9 +127,10 @@
 {#snippet content()}
   <div class="flex h-full" data-testid={testId}>
     {#if chrome && surface}
-      <!-- No UserPageLayout card to blend into here: give the panel the app's surface radius and an
-           equal inset from the app bar and the window edge, so it reads as a floating panel. -->
-      <div class="h-full shrink-0 py-4">
+      <!-- No UserPageLayout card to blend into here: give the panel the app's surface radius, an inset from the
+           window edge below, and the toolbar's own py-2 above, so its top lines up with the top of the
+           Years / Months / All pill. -->
+      <div class="h-full shrink-0 pt-2 pb-4">
         <div class="h-full overflow-hidden rounded-lg" data-testid="album-filter-panel-surface">
           {@render panel()}
         </div>

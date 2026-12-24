@@ -197,9 +197,9 @@ describe('album detail filter panel route', () => {
     // rounded-lg is 16px in this theme — the same radius UserPageLayout gives every other page.
     expect(clip.className).toContain('rounded-lg');
     expect(clip.className).toContain('overflow-hidden');
-    // py-4: inset equally from the app bar above and the window edge below, so the card doesn't
-    // sit flush against either.
-    expect(clip.parentElement?.className).toContain('py-4');
+    // pb-4 keeps it off the window edge below; the top inset is the toolbar's own py-2, so the card's top
+    // lines up with the top of the Years / Months / All pill (it used to sit 8px lower, with py-4).
+    expect(clip.parentElement?.className).toContain('pt-2 pb-4');
   });
 
   it('registers cmdk selection context for album view mode only', async () => {
