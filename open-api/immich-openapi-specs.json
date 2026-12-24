@@ -30478,6 +30478,61 @@
         "x-immich-state": "Stable"
       }
     },
+    "/view/folder/asset-ids": {
+      "get": {
+        "description": "Retrieve the id and owner of every asset the folder view shows the caller in a folder and all folders below it.",
+        "operationId": "getFolderAssetIds",
+        "parameters": [
+          {
+            "description": "Folder path, as listed by the folder view",
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FolderAssetIdResponseDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve the asset ids of a folder and its subfolders",
+        "tags": [
+          "Views"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v2"
+          }
+        ],
+        "x-immich-permission": "folder.read"
+      }
+    },
     "/view/folder/unique-paths": {
       "get": {
         "description": "Retrieve a list of unique folder paths from asset original paths.",
@@ -33366,6 +33421,15 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "spaceIds": {
+            "description": "Spaces in which the caller may create a new album",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -33388,6 +33452,13 @@
             "maximum": 9007199254740991,
             "minimum": 0,
             "type": "integer"
+          },
+          "spaces": {
+            "description": "Requested spaces where a new linked album would also take assets the caller may not share. Any other album takes shareableAssetCount. Absent when no spaceIds were sent",
+            "items": {
+              "$ref": "#/components/schemas/SpaceNewAlbumTargetDto"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -38779,6 +38850,27 @@
         "required": [
           "id",
           "value"
+        ],
+        "type": "object"
+      },
+      "FolderAssetIdResponseDto": {
+        "properties": {
+          "id": {
+            "description": "Asset ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "ownerId": {
+            "description": "Owner user ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ownerId"
         ],
         "type": "object"
       },
@@ -49354,6 +49446,25 @@
           "isEditorDrawn",
           "spacePersonId",
           "spacePersonName"
+        ],
+        "type": "object"
+      },
+      "SpaceNewAlbumTargetDto": {
+        "properties": {
+          "acceptedAssetCount": {
+            "description": "How many of the requested assets a new album linked to this space would accept",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "spaceId": {
+            "description": "Space ID",
+            "type": "string"
+          }
+        },
+        "required": [
+          "acceptedAssetCount",
+          "spaceId"
         ],
         "type": "object"
       },

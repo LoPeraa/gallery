@@ -1,5 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { Insertable, Kysely, NotNull, RawBuilder, Transaction, expressionBuilder, sql, type Updateable } from 'kysely';
+import {
+  ExpressionBuilder,
+  Insertable,
+  Kysely,
+  NotNull,
+  RawBuilder,
+  Transaction,
+  expressionBuilder,
+  sql,
+  type Updateable,
+} from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { ChunkedArray, ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
 import {
@@ -432,37 +442,74 @@ export class SharedSpaceRepository {
             .on('asset.visibility', 'in', spaceVisibleAssetVisibilities), // gate out Hidden/Locked
       )
       .where('link.albumId', 'in', albumIds)
-      .where((eb) =>
-        eb.or([
-          // Directly shared into the space's pool.
-          eb.exists(
-            eb
-              .selectFrom('shared_space_asset as sd')
-              .select(sql`1`.as('x'))
-              .whereRef('sd.spaceId', '=', 'link.spaceId')
-              .whereRef('sd.assetId', '=', 'asset.id'),
-          ),
-          // In a library linked to the space.
-          eb.exists(
-            eb
-              .selectFrom('shared_space_library as sl')
-              .select(sql`1`.as('x'))
-              .whereRef('sl.spaceId', '=', 'link.spaceId')
-              .whereRef('sl.libraryId', '=', 'asset.libraryId')
-              .where('asset.isOffline', '=', false),
-          ),
-          // Already in another (non-deleted) album linked to the space.
-          eb.exists(
-            eb
-              .selectFrom('shared_space_album as sa2')
-              .innerJoin('album_asset as aa2', 'aa2.albumId', 'sa2.albumId')
-              .innerJoin('album as al2', (j2) => j2.onRef('al2.id', '=', 'sa2.albumId').on('al2.deletedAt', 'is', null))
-              .select(sql`1`.as('x'))
-              .whereRef('sa2.spaceId', '=', 'link.spaceId')
-              .whereRef('aa2.assetId', '=', 'asset.id'),
-          ),
-        ]),
-      );
+      .where((eb) => this.contributableThroughLink(eb));
+  }
+
+  /**
+  #939: per space in `spaceIds`, how many of `assetIds` an album newly linked to it would take as contributions —
+  {@link getContributableAssetCounts} before the album exists. Spaces with none, or where the caller is not an
+  Owner/Editor, are absent. Chunked on `assetIds`, so a caller must sum `count` per space across rows.
+  */
+  @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID], [DummyValue.UUID]] })
+  @ChunkedArray({ paramIndex: 2 })
+  async getContributableAssetCountsBySpace(
+    userId: string,
+    spaceIds: string[],
+    assetIds: string[],
+  ): Promise<{ spaceId: string; count: number }[]> {
+    if (spaceIds.length === 0 || assetIds.length === 0) {
+      return [];
+    }
+
+    return this.db
+      .selectFrom('shared_space_member as link')
+      .innerJoin('asset', (join) =>
+        join
+          .on('asset.id', 'in', assetIds)
+          .on('asset.deletedAt', 'is', null)
+          .on('asset.ownerId', '!=', userId)
+          .on('asset.visibility', 'in', spaceVisibleAssetVisibilities),
+      )
+      .where('link.spaceId', 'in', spaceIds)
+      .where('link.userId', '=', userId)
+      .where('link.role', 'in', [SharedSpaceRole.Owner, SharedSpaceRole.Editor])
+      .where((eb) => this.contributableThroughLink(eb))
+      .select((eb) => ['link.spaceId as spaceId', eb.fn.count<number>('asset.id').distinct().as('count')])
+      .groupBy('link.spaceId')
+      .execute();
+  }
+
+  // The paths by which `link.spaceId` makes an asset contributable; `link` is any row source with a space id.
+  private contributableThroughLink(eb: ExpressionBuilder<DB & { link: { spaceId: string } }, 'asset' | 'link'>) {
+    return eb.or([
+      // Directly shared into the space's pool.
+      eb.exists(
+        eb
+          .selectFrom('shared_space_asset as sd')
+          .select(sql`1`.as('x'))
+          .whereRef('sd.spaceId', '=', 'link.spaceId')
+          .whereRef('sd.assetId', '=', 'asset.id'),
+      ),
+      // In a library linked to the space.
+      eb.exists(
+        eb
+          .selectFrom('shared_space_library as sl')
+          .select(sql`1`.as('x'))
+          .whereRef('sl.spaceId', '=', 'link.spaceId')
+          .whereRef('sl.libraryId', '=', 'asset.libraryId')
+          .where('asset.isOffline', '=', false),
+      ),
+      // Already in another (non-deleted) album linked to the space.
+      eb.exists(
+        eb
+          .selectFrom('shared_space_album as sa2')
+          .innerJoin('album_asset as aa2', 'aa2.albumId', 'sa2.albumId')
+          .innerJoin('album as al2', (j2) => j2.onRef('al2.id', '=', 'sa2.albumId').on('al2.deletedAt', 'is', null))
+          .select(sql`1`.as('x'))
+          .whereRef('sa2.spaceId', '=', 'link.spaceId')
+          .whereRef('aa2.assetId', '=', 'asset.id'),
+      ),
+    ]);
   }
 
   // #752 P0-2: spaces that CURRENTLY link `albumId` and have `userId` as a live member — the

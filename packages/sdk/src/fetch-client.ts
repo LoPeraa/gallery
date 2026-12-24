@@ -1519,6 +1519,8 @@ export type AlbumAddTargetsDto = {
     albumIds: string[];
     /** Asset IDs the caller wants to add */
     assetIds: string[];
+    /** Spaces in which the caller may create a new album */
+    spaceIds?: string[];
 };
 export type AlbumAddTargetDto = {
     /** How many of the requested assets this album accepts (already-present assets included) */
@@ -1526,11 +1528,19 @@ export type AlbumAddTargetDto = {
     /** Album ID */
     albumId: string;
 };
+export type SpaceNewAlbumTargetDto = {
+    /** How many of the requested assets a new album linked to this space would accept */
+    acceptedAssetCount: number;
+    /** Space ID */
+    spaceId: string;
+};
 export type AlbumAddTargetsResponseDto = {
     /** Requested albums that accept at least one of the assets; all others are omitted */
     albums: AlbumAddTargetDto[];
     /** How many of the requested assets the caller may place in any album, including a new one */
     shareableAssetCount: number;
+    /** Requested spaces where a new linked album would also take assets the caller may not share. Any other album takes shareableAssetCount. Absent when no spaceIds were sent */
+    spaces?: SpaceNewAlbumTargetDto[];
 };
 export type AlbumsAddAssetsDto = {
     /** Album IDs */
@@ -5160,6 +5170,12 @@ export type CreateProfileImageResponseDto = {
     profileImagePath: string;
     /** User ID */
     userId: string;
+};
+export type FolderAssetIdResponseDto = {
+    /** Asset ID */
+    id: string;
+    /** Owner user ID */
+    ownerId: string;
 };
 export type WorkflowStepDto = {
     /** Step configuration */
@@ -12943,6 +12959,21 @@ export function getAssetsByOriginalPath({ path }: {
         status: 200;
         data: AssetResponseDto[];
     }>(`/view/folder${QS.query(QS.explode({
+        path
+    }))}`, {
+        ...opts
+    }));
+}
+/**
+ * Retrieve the asset ids of a folder and its subfolders
+ */
+export function getFolderAssetIds({ path }: {
+    path: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: FolderAssetIdResponseDto[];
+    }>(`/view/folder/asset-ids${QS.query(QS.explode({
         path
     }))}`, {
         ...opts

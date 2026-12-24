@@ -55,11 +55,26 @@ export class GalleryAlbumService extends BaseService {
       }
     }
 
+    let spaces: AlbumAddTargetsResponseDto['spaces'];
+    if (dto.spaceIds) {
+      const acceptedBySpace = new Map<string, number>();
+      const rows = await this.sharedSpaceRepository.getContributableAssetCountsBySpace(
+        auth.user.id,
+        dto.spaceIds,
+        deniedIds,
+      );
+      for (const { spaceId, count } of rows) {
+        acceptedBySpace.set(spaceId, (acceptedBySpace.get(spaceId) ?? shareableIds.size) + count);
+      }
+      spaces = [...acceptedBySpace].map(([spaceId, acceptedAssetCount]) => ({ spaceId, acceptedAssetCount }));
+    }
+
     return {
       albums: [...acceptedByAlbum]
         .filter(([, acceptedAssetCount]) => acceptedAssetCount > 0)
         .map(([albumId, acceptedAssetCount]) => ({ albumId, acceptedAssetCount })),
       shareableAssetCount: shareableIds.size,
+      ...(spaces && { spaces }),
     };
   }
 }
