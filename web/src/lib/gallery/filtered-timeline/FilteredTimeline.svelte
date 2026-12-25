@@ -3,6 +3,7 @@
   import ActiveFiltersBar from '#lib/components/filter-panel/active-filters-bar.svelte';
   import FilterPanel from '#lib/components/filter-panel/filter-panel.svelte';
   import FilterToolbar from '#lib/components/filter-panel/filter-toolbar.svelte';
+  import SearchAddAllButton from '#lib/components/search/SearchAddAllButton.svelte';
   import SmartSearchResults from '#lib/components/search/smart-search-results.svelte';
   import LibraryViewFilter from '#lib/gallery/library-view/LibraryViewFilter.svelte';
   import { libraryViewChips } from '#lib/gallery/library-view/library-view.svelte.ts';
@@ -27,6 +28,8 @@
     resultCount?: boolean;
     /** The page-scoped "search here" button (#1051). */
     searchButton?: boolean;
+    /** The route is itself a filter (a person): "Add all N to…" shows without any active filter too. */
+    implicitFilter?: boolean;
     /** Remount the timeline when assets go to a space hidden from my timeline (#1041). */
     reloadOnHiddenSpaceAdd?: boolean;
     testId?: string;
@@ -51,6 +54,7 @@
     chrome = true,
     resultCount = true,
     searchButton = true,
+    implicitFilter = false,
     reloadOnHiddenSpaceAdd = false,
     testId,
     surface = false,
@@ -65,6 +69,10 @@
   const selecting = $derived(assetMultiSelectManager.selectionActive);
   const pickerOpen = $derived(!!picker && picking);
   const pinnedChips = $derived(controller.libraryViewActive ? libraryViewChips() : []);
+  const showFiltersBar = $derived(controller.hasActiveFilters || pinnedChips.length > 0);
+  const showAddAll = $derived(
+    implicitFilter && !selecting && !!controller.onAddAllToCollection && (controller.resultCount ?? 0) > 0,
+  );
 </script>
 
 {#snippet libraryViewSection()}
@@ -102,6 +110,13 @@
   {/if}
 {/snippet}
 
+{#snippet addAllButton()}
+  <!-- Desktop only, like the grouping pill it sits beside: the label wraps beside an open panel on a phone. -->
+  <div class="hidden md:block">
+    <SearchAddAllButton total={controller.resultCount ?? 0} onclick={() => controller.onAddAllToCollection?.()} />
+  </div>
+{/snippet}
+
 {#snippet filtersBar()}
   <ActiveFiltersBar
     embedded
@@ -123,10 +138,12 @@
 {#snippet content()}
   <div class="flex h-full" data-testid={testId}>
     {#if chrome && surface}
-      <!-- No UserPageLayout card to blend into here: give the panel the app's surface radius and an
-           equal inset from the app bar and the window edge, so it reads as a floating panel. -->
-      <div class="h-full shrink-0 py-4">
-        <div class="h-full overflow-hidden rounded-lg" data-testid="album-filter-panel-surface">
+      <!-- No UserPageLayout card to blend into here: give the panel the app's surface radius, an inset from the
+           window edge below, and the toolbar's own py-2 above, so its top lines up with the top of the
+           Years / Months / All pill. The panel's own two boxes are rounded: clipping them here leaves
+           see-through corners in Chrome on a 2x screen. -->
+      <div class="h-full shrink-0 pt-2 pb-4">
+        <div class="h-full *:*:rounded-lg *:rounded-lg" data-testid="album-filter-panel-surface">
           {@render panel()}
         </div>
       </div>
@@ -152,8 +169,8 @@
           grouping={controller.grouping}
           onGroupingChange={controller.onGroupingChange}
           showGrouping={controller.isBrowse && !controller.showSearchResults && !selecting}
-          showFilters={controller.hasActiveFilters || pinnedChips.length > 0}
-          filters={filtersBar}
+          showFilters={showFiltersBar || showAddAll}
+          filters={showFiltersBar ? filtersBar : addAllButton}
           showFilterButton={controller.filterCollapsed &&
             controller.isBrowse &&
             !controller.isTimelineEmpty &&
