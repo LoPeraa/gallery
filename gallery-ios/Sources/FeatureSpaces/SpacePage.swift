@@ -84,6 +84,9 @@ private struct SpacePageContentView: View {
   @State private var pageTop = PageTopHost()
   /// "Leave space" in the menu asks first, as on the members page.
   @State private var leaving = false
+  /// The way to the space's people is a button on the bar, or else an entry of the menu. Never both: this decides the two. It is
+  /// kept, and not worked out where the bar is described, so that the bar can move from one to the other (`peopleBelongOnBar`).
+  @State private var peopleOnBar = true
   @State private var asksUploads = false
   /// The cover's words, which it grows for at large text (`HeroLayout`).
   @State private var wordsHeight: CGFloat = 0
@@ -160,6 +163,8 @@ private struct SpacePageContentView: View {
       if model.pending.contains(where: \.isFailed) { Button(tr(S.clear_failed_count, ["count": .number(model.pending.filter(\.isFailed).count)])) { Task { await model.clearFailedUploads() } } }
     }
     .onAppear {
+      // A page that comes back scrolled has the bar it had, without a change to see.
+      peopleOnBar = peopleBelongOnBar
       prepare()
       stage.appear(grid, in: place)
     }
@@ -171,6 +176,8 @@ private struct SpacePageContentView: View {
       grid.selectable = !on
       if on { grid.view?.clearSelection() }
     }
+    // The bar goes from one to the other with its own animation, for which the change has to say that it is animated.
+    .onChange(of: peopleBelongOnBar) { _, now in withAnimation(policy.fade(Motion.base)) { peopleOnBar = now } }
     .onChange(of: phase) { if phase == .background { scene.keep() } }
     .onChange(of: model.content) { _, now in if now == .gone { closeGone() } }
     .task(id: phase == .background) { if phase != .background { await model.run() } }
@@ -250,8 +257,23 @@ private struct SpacePageContentView: View {
   private var title: String {
     if grid.selecting { return tr(S.selected_count, ["count": .number(grid.selected)]) }
     // The cover says the name, while the photos load too.
-    if model.content == .photos || model.content == .loading && model.shownCount > 0, grid.shownY < 190 { return "" }
+    if hasCover, !isPastCover { return "" }
     return spaces.title(model.space)
+  }
+
+  private var hasCover: Bool { model.content == .photos || model.content == .loading && model.shownCount > 0 }
+
+  /// The cover has scrolled by, and the bar says the name.
+  private var isPastCover: Bool { hasCover && CoverEdge.isPast(grid.shownY) }
+
+  /// Where the way to the space's people belongs: on the bar while the cover is there, in the menu past it and while searching,
+  /// where the name needs the room. `peopleOnBar` follows it.
+  private var peopleBelongOnBar: Bool { !(hasCover && CoverEdge.isPast(grid.shownY, was: !peopleOnBar)) && !grid.isSearching }
+
+  @ViewBuilder private var peopleButton: some View {
+    if let people = spaces.hooks.people {
+      button(.viewPeople, S.people, "person.crop.square") { people(model.id) }
+    }
   }
 
   /// Without day headings this is where the time on screen can be read.
@@ -288,7 +310,11 @@ private struct SpacePageContentView: View {
         Button(tr(S.all)) { grid.view?.selectAll() }.accessibilityLabel(tr(S.select_all)).accessibilityIdentifier("select-all")
       }
     } else {
-      // Adding photos is the one action on the bar; everything else is in the menu (`space_detail.page.dart`).
+      // On the bar: the space's people (`peopleOnBar`) and adding photos. Everything else is in the menu
+      // (`space_detail.page.dart`, which has the people there always).
+      if peopleOnBar, spaces.hooks.people != nil, model.access(.viewPeople) != .hidden, !shell.readOnly {
+        ToolbarItem(placement: .topBarTrailing) { peopleButton.accessibilityIdentifier("space-view-people") }
+      }
       if model.access(.addPhotos) != .hidden, !shell.readOnly {
         ToolbarItem(placement: .topBarTrailing) {
           Button(tr(S.add_photos), systemImage: "photo.badge.plus") { picking = true }
@@ -301,13 +327,13 @@ private struct SpacePageContentView: View {
     }
   }
 
-  // MARK: The menu (`space_detail_kebab.widget.dart`): everything but adding photos, each item with its own gate
+  // MARK: The menu (`space_detail_kebab.widget.dart`): everything that is not on the bar, each item with its own gate
 
   private var menu: some View {
     Menu {
       button(.showInTimeline, model.isShownInTimeline ? S.spaces_hide_from_timeline : S.spaces_show_on_timeline,
              model.isShownInTimeline ? "eye.slash" : "eye") { toggleTimeline() }
-      if let people = spaces.hooks.people { button(.viewPeople, S.people, "person.crop.square") { people(model.id) } }
+      if !peopleOnBar { peopleButton.accessibilityIdentifier("menu-people") }
       button(.viewMembers, S.members, "person.2") { sheet = .members }
       if let share = spaces.hooks.shareLink { button(.edit, S.create_shared_link, "link") { share(model.id) } }
       button(.edit, S.spaces_edit, "pencil") { if let space = model.space { sheet = .edit(space) } }
