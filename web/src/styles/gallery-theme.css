@@ -239,6 +239,11 @@ main > div:has([data-testid='page-header-title-row']) {
   }
 }
 
+/* A wide set of header actions gives way before the page title disappears under it. */
+main > div > [data-testid='page-header-title-row'] {
+  min-width: 6rem;
+}
+
 /* Search bar (navbar global-search trigger): a touch taller, a larger magnifier
  * with no icon-button background. Keyed on the stable cmdk-input-trigger testid;
  * the magnifier is the trigger's leading <span>. */
