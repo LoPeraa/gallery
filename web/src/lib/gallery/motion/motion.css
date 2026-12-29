@@ -143,6 +143,13 @@
     gallery-scale-in var(--spring-bouncy-duration) var(--spring-bouncy);
 }
 
+/* The search window opens often and is large: no spring, the menus' small grow on the standard curve. */
+[data-dialog-content][data-state='open']:has(#global-search-label) {
+  animation:
+    gallery-fade-in var(--motion-quick) var(--ease-standard),
+    gallery-scale-in-small var(--motion-base) var(--ease-standard);
+}
+
 /* Menus, popovers and selects grow out of the control that opened them. */
 [data-menu-content][data-state='open'],
 [data-popover-content][data-state='open'],

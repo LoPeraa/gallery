@@ -566,6 +566,8 @@
   {/snippet}
 
   {#if countVisiblePeople > 0 && (!searchName || searchedPeopleLocal.length > 0)}
+    <!-- On a phone, the faces start on the page margin: their cells have a margin of their own. -->
+    <div class="max-md:-mx-2.5">
     <PeopleManagementGrid
       people={showPeople}
       {toManagedPerson}
@@ -604,6 +606,7 @@
         </ButtonContextMenu>
       {/snippet}
     </PeopleManagementGrid>
+    </div>
   {:else}
     <div class="flex min-h-[calc(66vh-11rem)] w-full place-content-center items-center dark:text-white">
       <div class="flex flex-col content-center items-center text-center">

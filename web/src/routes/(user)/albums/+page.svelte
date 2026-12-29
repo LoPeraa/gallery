@@ -27,22 +27,29 @@
 
   let searchQuery = $state('');
   let albumGroups: string[] = $state([]);
+  let filterNames: Record<AlbumFilter, string> = $derived({
+    [AlbumFilter.All]: $t('all'),
+    [AlbumFilter.Owned]: $t('owned'),
+    [AlbumFilter.Shared]: $t('shared'),
+  });
 </script>
 
 <UserPageLayout title={data.meta.title} {@attach scrollMemory({ routeStartsWith: Route.albums() })}>
   {#snippet buttons()}
-    <div class="flex place-items-center gap-2">
+    <div class="flex min-w-0 place-items-center gap-2 whitespace-nowrap">
       <AlbumsControls {albumGroups} bind:searchQuery />
     </div>
   {/snippet}
 
-  <div class="xl:hidden">
+  <div class="2xl:hidden md:ps-3">
     <div class="h-14 w-fit py-2 dark:text-immich-dark-fg">
       <GroupTab
         label={$t('show_albums')}
-        filters={Object.keys(AlbumFilter)}
-        selected={$albumViewSettings.filter}
-        onSelect={(selected) => ($albumViewSettings.filter = selected)}
+        filters={Object.values(filterNames)}
+        selected={filterNames[$albumViewSettings.filter as AlbumFilter] ?? filterNames[AlbumFilter.All]}
+        onSelect={(selected) =>
+          ($albumViewSettings.filter =
+            Object.values(AlbumFilter).find((filter) => filterNames[filter] === selected) ?? AlbumFilter.All)}
       />
     </div>
     <div class="w-60">

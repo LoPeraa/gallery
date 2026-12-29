@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import { Icon } from '@immich/ui';
   import { mdiMagnify } from '@mdi/js';
   import { t } from 'svelte-i18n';
@@ -17,18 +18,25 @@
   */
   interface Props {
     onclick: () => void;
+    // The phone's floating bar: same size, shadow and icon as the Filters button on the other side of the pill.
+    floating?: boolean;
   }
 
-  let { onclick }: Props = $props();
+  let { onclick, floating = false }: Props = $props();
+
+  // Albums and spaces search inside themselves; on Photos this button would be a second door to the top bar.
+  const inAlbum = $derived(page.url.pathname.includes('/albums/') || page.url.pathname.startsWith('/spaces/'));
 </script>
 
-<button
-  type="button"
-  class="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/95 text-gray-600 ring-1 ring-black/10 transition hover:bg-gray-100 hover:text-gray-900 dark:bg-immich-dark-gray dark:text-gray-300 dark:ring-white/10 dark:hover:bg-gray-700 dark:hover:text-white"
-  {onclick}
-  data-testid="scoped-search-button"
-  aria-label={$t('search_here')}
-  title={$t('search_here')}
->
-  <Icon icon={mdiMagnify} size="20" />
-</button>
+{#if inAlbum}
+  <button
+    type="button"
+    class="flex {floating ? 'size-11 shadow-xl' : 'size-9'} shrink-0 items-center justify-center rounded-full bg-white/95 text-gray-600 ring-1 ring-black/10 transition hover:bg-gray-100 hover:text-gray-900 dark:bg-immich-dark-gray dark:text-gray-300 dark:ring-white/10 dark:hover:bg-gray-700 dark:hover:text-white"
+    {onclick}
+    data-testid="scoped-search-button"
+    aria-label={$t('search_here')}
+    title={$t('search_here')}
+  >
+    <Icon icon={mdiMagnify} size={floating ? '24' : '20'} />
+  </button>
+{/if}

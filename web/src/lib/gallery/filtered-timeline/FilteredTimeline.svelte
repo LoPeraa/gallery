@@ -218,8 +218,14 @@
     {:else if chrome}
       {@render panel(false)}
     {/if}
-    <!-- pl-2 is the gutter every filter panel + timeline page shares. -->
-    <div class="flex flex-1 flex-col overflow-hidden pl-2">
+    <!-- Beside the open panel: 24px, like the page margin. Without it, the content starts where the page title does. -->
+    <div
+      class="flex flex-1 flex-col overflow-hidden {surface
+        ? 'max-md:px-4 md:pl-6'
+        : controller.filterCollapsed
+          ? 'md:pl-3'
+          : 'md:pl-6'}"
+    >
       {#if picker && picking}
         <!-- On a phone the picker's panel is the same drawer, opened from this button, in front of the chips. -->
         <div class={phone.current ? 'flex items-center gap-1 ps-2 pb-2' : 'contents'}>

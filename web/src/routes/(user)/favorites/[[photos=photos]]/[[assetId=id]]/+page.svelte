@@ -57,7 +57,7 @@
   };
 </script>
 
-<UserPageLayout hideNavbar={assetMultiSelectManager.selectionActive} title={data.meta.title} scrollbar={false}>
+<UserPageLayout hideNavbar={assetMultiSelectManager.selectionActive} title={data.meta.title} scrollbar={false} gutter>
   <TimelineRouteGroupingBar {...timelineGrouping.barProps} />
   <Timeline
     enableRouting={true}

@@ -411,8 +411,7 @@
       emptyInTimeline
       surface
     >
-      <!-- On a phone, back over the gutter of FilteredTimeline: the page has its own. -->
-      <div class="h-full max-md:-ms-2">
+      <div class="h-full">
         {#key person.id}
           <Timeline
             enableRouting={true}

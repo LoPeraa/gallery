@@ -18,6 +18,8 @@
     title?: string | undefined;
     description?: string | undefined;
     scrollbar?: boolean;
+    /** Start the content on the same left edge as the page title. */
+    gutter?: boolean;
     actions?: Array<HeaderButtonActionItem | MenuItemType>;
     leading?: Snippet;
     descriptionTrailing?: Snippet;
@@ -31,6 +33,7 @@
     title = undefined,
     description = undefined,
     scrollbar = true,
+    gutter = false,
     actions = [],
     leading,
     descriptionTrailing,
@@ -99,7 +102,7 @@
   {/if}
 
   <main class="relative">
-    <div class="{scrollbarClass} absolute {hasTitleClass} w-full overflow-y-auto p-2" {...rest}>
+    <div class="{scrollbarClass} absolute {hasTitleClass} w-full overflow-y-auto p-2 max-md:px-(--page-gutter) {gutter ? 'md:ps-(--page-gutter)' : ''}" {...rest}>
       {@render children?.()}
     </div>
 

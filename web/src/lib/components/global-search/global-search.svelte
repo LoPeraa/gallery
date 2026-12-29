@@ -1,8 +1,9 @@
 <script lang="ts">
   import { clickOutside } from '#lib/actions/click-outside.ts';
+  import GlobalSearchAlbumSuggestions from '#lib/components/global-search/global-search-album-suggestions.svelte';
   import SearchModeControl from '#lib/components/global-search/search-mode-control.svelte';
   import { nextSearchMode } from '#lib/gallery/search/full-path-search.ts';
-  import { isApplePlatform as isApplePlatformFor, searchHotkeyLabel } from '#lib/gallery/search/search-hotkey.ts';
+  import { isApplePlatform as isApplePlatformFor } from '#lib/gallery/search/search-hotkey.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
   import type { GlobalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
@@ -17,13 +18,14 @@
   } from '#lib/utils/typed-search/typed-search-live-suggestions.ts';
   import { getTypedSearchDisplayText } from '#lib/utils/typed-search/typed-search-name-cache.ts';
   import { Icon, IconButton, Modal, ModalBody, modalManager } from '@immich/ui';
-  import { mdiClose, mdiMagnify } from '@mdi/js';
+  import { mdiClose, mdiDockRight, mdiMagnify } from '@mdi/js';
   import { Command } from 'bits-ui';
   import { t } from 'svelte-i18n';
   import { page } from '$app/state';
   import GlobalSearchCommandsSection from './global-search-commands-section.svelte';
-  import GlobalSearchFooter from './global-search-footer.svelte';
   import GlobalSearchNavigationSections from './global-search-navigation-sections.svelte';
+  import { usePhoneViewport } from '#lib/components/filter-panel/phone-viewport.svelte.ts';
+  import GlobalSearchAlbumPreview from './global-search-album-preview.svelte';
   import GlobalSearchPreview from './global-search-preview.svelte';
   import GlobalSearchSection from './global-search-section.svelte';
   import LiveTypedFilterSection from './live-typed-filter-section.svelte';
@@ -45,7 +47,6 @@
   let { manager, variant = 'modal' }: Props = $props();
 
   const isApplePlatform = isApplePlatformFor();
-  const hotkeyLabel = searchHotkeyLabel();
   let modalInput = $state<HTMLInputElement | null>(null);
 
   // Two-way sync with manager.query: the user types into the Command.Input (writes to
@@ -80,6 +81,26 @@
   function setSelectedValue(value: string | null) {
     selectedValue = value ?? '';
     manager.setActiveItem(value);
+  }
+
+  const rowLook =
+    '[&_[data-command-list]]:cursor-default [&_[data-command-list]]:select-none [&_[data-command-item]]:cursor-pointer [&_[data-command-group-heading]]:text-sm [&_[data-command-group-heading]]:tracking-normal [&_[data-command-group-heading]]:text-gray-900 [&_[data-command-group-heading]]:normal-case dark:[&_[data-command-group-heading]]:text-gray-100 [&_[data-command-item]>div]:rounded-full';
+
+  // bits-ui's own hover is refused while the top "Search ..." row holds the highlight, so the pointer is followed here.
+  function followPointer(event: PointerEvent) {
+    if (event.pointerType !== 'mouse') {
+      return;
+    }
+    const target = event.target as HTMLElement;
+    if (manager.topSearchMatch && target.closest('[data-cmdk-top-result-search] button')) {
+      setSelectedValue(manager.topSearchMatch.id);
+      selectedValue = '';
+      return;
+    }
+    const value = target.closest<HTMLElement>('[data-command-item]')?.dataset.value;
+    if (value && value !== manager.activeItemId) {
+      setSelectedValue(value);
+    }
   }
 
   function syncSelectedValueFromBits(value: string) {
@@ -310,7 +331,20 @@
     const items = status.items.filter((i) => (i as NavigationItem).id !== top.id);
     return { status: 'ok' as const, items, total: items.length };
   });
-  const showPreview = $derived(mediaQueryManager.minLg);
+  const phone = usePhoneViewport();
+  const scopePlaceholder = $derived(
+    manager.albumScope
+      ? $t(manager.albumScope.kind === 'space' ? 'cmdk_space_scope_placeholder' : 'cmdk_album_scope_placeholder')
+      : undefined,
+  );
+
+  // The preview pane can be hidden; the choice is remembered on this device.
+  let previewOpen = $state(localStorage.getItem('cmdk-preview') !== '0');
+  const togglePreview = () => {
+    previewOpen = !previewOpen;
+    localStorage.setItem('cmdk-preview', previewOpen ? '1' : '0');
+  };
+  const showPreview = $derived(mediaQueryManager.minLg && previewOpen);
   // Progress stripe: only show after a 200ms grace window counted from when the batch's
   // requests actually go out. During the debounce `batchInFlight` is already true but
   // `batchInFlightStartedAt` is +Infinity (nothing fired), so no timer is armed then; at
@@ -661,7 +695,8 @@
       bind:value={() => selectedValue, syncSelectedValueFromBits}
       aria-labelledby="global-search-dropdown-label"
       onkeydown={onKeyDown}
-      class="min-w-0"
+      onpointermove={followPointer}
+      class="min-w-0 {rowLook}"
     >
       <div
         data-testid="cmdk-input-trigger"
@@ -672,10 +707,11 @@
         >
           <Icon icon={mdiMagnify} size="1.05em" aria-hidden />
         </span>
+        {#if manager.presentation === 'dropdown'}{@render albumChip()}{/if}
         <Command.Input
           bind:value={inputValue}
           aria-label={$t('cmdk_placeholder')}
-          placeholder={$t('cmdk_placeholder')}
+          placeholder={(manager.presentation === 'dropdown' && scopePlaceholder) || $t('cmdk_placeholder')}
           maxlength={256}
           onfocus={openDropdown}
           onpointerdown={openModalOnTouch}
@@ -701,19 +737,12 @@
           scoped={manager.scope !== 'all'}
           smartUnavailable={!manager.mlHealthy}
         />
-        {#if !mediaQueryManager.pointerCoarse}
-          <kbd
-            class="hidden shrink-0 rounded-lg border border-gray-300 bg-white px-2 py-1 font-mono text-[11px] font-semibold tracking-wide text-gray-500 sm:inline-block dark:border-immich-dark-gray dark:bg-immich-dark-bg dark:text-gray-300"
-          >
-            {hotkeyLabel}
-          </kbd>
-        {/if}
       </div>
 
       {#if showDropdownPanel}
         <div
           data-cmdk-dropdown-panel
-          class="absolute inset-s-0 top-full z-50 mt-2 w-full overflow-hidden rounded-xl border border-gray-200/90 bg-white/95 shadow-[0_18px_48px_rgba(15,23,42,0.18)] backdrop-blur-md dark:border-gray-700/90 dark:bg-immich-dark-bg/95"
+          class="absolute inset-s-0 top-full z-50 mt-2 w-full overflow-hidden rounded-[16px] border border-gray-200/90 bg-light shadow-[0_18px_48px_rgba(15,23,42,0.18)] dark:border-white/10 dark:bg-subtle"
         >
           {#if showProgressStripe}
             <div
@@ -736,7 +765,7 @@
           {/if}
           <TypedSearchTokenRail tokens={manager.typedSearchDisplayTokens} />
           <Command.List
-            class="max-h-[min(520px,calc(100vh-8rem))] overflow-y-auto pb-2 {manager.typedSearchDisplayTokens.length > 0
+            class="max-h-[min(520px,calc(100vh-8rem))] overflow-y-auto px-2 pb-2 {manager.typedSearchDisplayTokens.length > 0
               ? 'pt-1'
               : 'pt-2'}"
           >
@@ -782,7 +811,9 @@
               status={manager.liveTypedSearchStatus}
               onSelect={(choice) => manager.selectLiveTypedSearchChoice(choice)}
             />
-            {#if inputValue.trim() === ''}
+            {#if inputValue.trim() === '' && manager.albumScope}
+              <GlobalSearchAlbumSuggestions />
+            {:else if inputValue.trim() === ''}
               {#if recentEntries.length > 0}
                 <Command.Group>
                   <Command.GroupHeading
@@ -831,7 +862,7 @@
                       type="button"
                       onclick={() =>
                         manager.topSearchMatch && void manager.activateSearch(manager.topSearchMatch.rawQuery)}
-                      class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-start {manager.activeItemId ===
+                      class="flex w-full cursor-pointer items-center gap-3 rounded-full px-3 py-2 text-start {manager.activeItemId ===
                       manager.topSearchMatch.id
                         ? 'bg-primary/10'
                         : ''}"
@@ -901,6 +932,7 @@
                   <PhotoRow item={item as never} />
                 {/snippet}
               </GlobalSearchSection>
+{#if manager.albumScope}<GlobalSearchAlbumSuggestions />{/if}
               <GlobalSearchSection
                 heading={$t('cmdk_section_albums')}
                 status={manager.sections.albums}
@@ -1038,7 +1070,7 @@
     closeOnEsc={false}
     closeOnBackdropClick={true}
     onClose={() => manager.close()}
-    class="p-0! motion-reduce:transform-none motion-reduce:transition-none"
+    class="overflow-hidden border-0 p-0! motion-reduce:transform-none motion-reduce:transition-none sm:rounded-3xl [&>div>div:first-child]:hidden"
   >
     <ModalBody class="p-0!">
       <span class="sr-only" id="global-search-label">{$t('global_search')}</span>
@@ -1050,14 +1082,18 @@
         bind:value={() => selectedValue, syncSelectedValueFromBits}
         aria-labelledby="global-search-label"
         onkeydown={onKeyDown}
-        class="flex h-full min-h-0 flex-col"
+        onpointermove={followPointer}
+        class="flex h-full min-h-0 flex-col {rowLook}"
       >
-        <div class="flex items-center border-b border-gray-200 dark:border-gray-700">
+        <div class="flex items-center gap-2 p-3 sm:p-4 sm:pb-2">
+          <div class="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-gray-100 ps-3.5 pe-2 dark:bg-white/[0.06]">
+            <Icon icon={mdiMagnify} size="20" class="shrink-0 text-gray-500" />
+            {#if !phone.current}{@render albumChip()}{/if}
           <Command.Input
             bind:ref={modalInput}
             bind:value={inputValue}
             autofocus
-            placeholder={$t('cmdk_placeholder')}
+            placeholder={scopePlaceholder ?? $t('cmdk_placeholder')}
             maxlength={256}
             oninput={(event) => {
               inputEditRevision++;
@@ -1072,26 +1108,40 @@
               manager.setInputComposing(false);
               syncInputCaret(event);
             }}
-            class="min-w-0 flex-1 bg-transparent px-4 py-3 text-sm focus:outline-none"
+            class="min-w-0 flex-1 bg-transparent text-sm focus:outline-none"
           />
+            {#if !phone.current}{@render modeChip()}{/if}
+          </div>
+          {#if mediaQueryManager.minLg}
+            <IconButton
+              icon={mdiDockRight}
+              size="small"
+              variant={previewOpen ? 'filled' : 'ghost'}
+              shape="round"
+              color={previewOpen ? 'primary' : 'secondary'}
+              onclick={togglePreview}
+              aria-pressed={previewOpen}
+              aria-label={$t('cmdk_toggle_preview')}
+              title={$t('cmdk_toggle_preview')}
+            />
+          {/if}
           <IconButton
             icon={mdiClose}
             size="small"
             variant="ghost"
             shape="round"
             color="secondary"
-            class="me-2"
             onclick={clearOrClose}
             aria-label={inputValue === '' ? $t('close') : $t('clear')}
           />
         </div>
-        <SearchModeControl
-          variant="rail"
-          mode={manager.mode}
-          onSelect={(next) => manager.setMode(next)}
-          scoped={manager.scope !== 'all'}
-          smartUnavailable={!manager.mlHealthy}
-        />
+        {#if phone.current}
+          <!-- A phone has no room for these in the field: they sit under it, so typing keeps the whole width. -->
+          <div class="flex items-center gap-2 px-4 pb-1 [&_[role=menu]]:start-0 [&_[role=menu]]:end-auto">
+            {@render albumChip()}
+            {@render modeChip()}
+          </div>
+        {/if}
         <TypedSearchTokenRail tokens={manager.typedSearchDisplayTokens} />
         {#if showProgressStripe}
           <div
@@ -1117,9 +1167,7 @@
                and the rows' `truncate` class ellipsizes long text. -->
         <div class="flex min-h-0 flex-1 sm:h-[520px] sm:max-h-[80vh] sm:flex-none">
           <div
-            class="flex min-h-0 min-w-0 flex-1 flex-col {showPreview
-              ? 'border-e border-gray-200 dark:border-gray-700'
-              : ''}"
+            class="flex min-h-0 min-w-0 flex-1 flex-col px-1 sm:px-2"
           >
             {#if manager.mode === 'smart' && !manager.mlHealthy && inputValue.trim() !== '' && manager.scope === 'all'}
               <div class="mx-3 mt-3 rounded-md bg-subtle/60 px-3 py-2 text-xs">
@@ -1178,7 +1226,9 @@
                 status={manager.liveTypedSearchStatus}
                 onSelect={(choice) => manager.selectLiveTypedSearchChoice(choice)}
               />
-              {#if inputValue.trim() === ''}
+              {#if inputValue.trim() === '' && manager.albumScope}
+                <GlobalSearchAlbumSuggestions />
+              {:else if inputValue.trim() === ''}
                 {#if recentEntries.length > 0}
                   <Command.Group>
                     <Command.GroupHeading
@@ -1249,7 +1299,7 @@
                         type="button"
                         onclick={() =>
                           manager.topSearchMatch && void manager.activateSearch(manager.topSearchMatch.rawQuery)}
-                        class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-start {manager.activeItemId ===
+                        class="flex w-full cursor-pointer items-center gap-3 rounded-full px-3 py-2 text-start {manager.activeItemId ===
                         manager.topSearchMatch.id
                           ? 'bg-primary/10'
                           : ''}"
@@ -1318,6 +1368,7 @@
                     <PhotoRow item={item as never} />
                   {/snippet}
                 </GlobalSearchSection>
+{#if manager.albumScope}<GlobalSearchAlbumSuggestions />{/if}
                 <!-- Albums + Spaces sit between Photos and People per the v1.1 plan's
                      declared section sequence. Headings use `cmdk_section_albums` /
                      `cmdk_section_spaces` (Task 24). `isPending` wiring reads
@@ -1461,15 +1512,52 @@
             </Command.List>
           </div>
           {#if showPreview}
-            <div data-cmdk-preview class="min-h-0 w-[280px] shrink-0 overflow-y-auto">
-              <GlobalSearchPreview activeItem={manager.getActiveItem()} />
+            <div data-cmdk-preview class="my-3 me-4 min-h-0 w-[300px] shrink-0 overflow-y-auto rounded-2xl bg-gray-100 dark:bg-white/[0.04]">
+              {#if manager.albumScope && selectedValue.startsWith('album-')}
+                <GlobalSearchAlbumPreview value={selectedValue} />
+              {:else}
+                <GlobalSearchPreview activeItem={manager.getActiveItem()} />
+              {/if}
             </div>
           {/if}
         </div>
 
         <div aria-live="polite" aria-atomic="true" class="sr-only">{manager.announcementText}</div>
-        <GlobalSearchFooter />
       </Command.Root>
     </ModalBody>
   </Modal>
 {/if}
+
+{#snippet modeChip()}
+  <SearchModeControl
+    variant="chip"
+    mode={manager.mode}
+    onSelect={(next) => manager.setMode(next)}
+    scoped={manager.scope !== 'all'}
+    smartUnavailable={!manager.mlHealthy}
+  />
+{/snippet}
+
+{#snippet albumChip(margin = '')}
+  {#if manager.albumScope}
+    <span
+      data-testid="album-scope-chip"
+      class="{margin} inline-flex max-w-[50%] shrink-0 items-center gap-1 rounded-full bg-primary h-8 ps-3 pe-2 text-[13px] font-medium text-white dark:text-black"
+    >
+      <span class="truncate">{manager.albumScope.name || '…'}</span>
+      <button
+        type="button"
+        class="flex size-5 items-center justify-center rounded-full hover:bg-white/20"
+        aria-label={$t('cmdk_album_scope_remove')}
+        title={$t('cmdk_album_scope_remove')}
+        onpointerdown={(event) => event.preventDefault()}
+        onclick={(event) => {
+          event.stopPropagation();
+          manager.widenSearch();
+        }}
+      >
+        <Icon icon={mdiClose} size="13" />
+      </button>
+    </span>
+  {/if}
+{/snippet}

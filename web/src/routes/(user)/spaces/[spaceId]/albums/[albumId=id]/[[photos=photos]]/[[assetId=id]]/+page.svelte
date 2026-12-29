@@ -370,7 +370,7 @@
         {/if}
       {/if}
 
-      <div class="flex flex-1 flex-col overflow-hidden pl-2">
+      <div class="flex flex-1 flex-col overflow-hidden pl-2 md:pl-6">
         {#if !assetMultiSelectManager.selectionActive}
           <div
             class="mb-2 shrink-0 items-center gap-2 bg-transparent py-2 pe-4 dark:bg-transparent {!phone.current &&
@@ -399,7 +399,7 @@
         {/if}
 
         {#if filtered.hasActiveFilters}
-          <div class="mb-4 shrink-0 max-sm:-ms-2">
+          <div class="mb-4 shrink-0">
             <ActiveFiltersBar
               embedded={phone.current}
               filters={filtered.filters}

@@ -61,7 +61,7 @@
 
 <a
   href={Route.viewSpace({ id: space.id })}
-  class="group relative rounded-2xl border border-transparent p-5 hover:border-gray-200 hover:bg-gray-100 dark:hover:border-gray-800 dark:hover:bg-gray-900"
+  class="group relative rounded-2xl border border-transparent p-3 max-sm:p-0 hover:border-gray-200 hover:bg-gray-100 dark:hover:border-gray-800 dark:hover:bg-gray-900"
   data-testid="space-card"
   data-motion-lift-group
   onmouseenter={() => (showMenu = !mediaQueryManager.pointerCoarse)}

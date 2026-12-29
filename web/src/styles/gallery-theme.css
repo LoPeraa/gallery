@@ -229,7 +229,29 @@ main:has(> div.absolute.overflow-y-auto) {
  * clears the panel's rounded corners. Keyed on the stable page-header-title-row
  * testid; the timeline/content keeps its tighter gutter untouched. */
 main > div:has([data-testid='page-header-title-row']) {
-  padding-inline: 1.25rem;
+  padding-inline: var(--page-gutter);
+}
+
+/* A wide set of header actions gives way before the page title disappears under it. */
+main > div > [data-testid='page-header-title-row'] {
+  min-width: 6rem;
+}
+
+/* Page margins: one value per screen size, used by the header title and the content.
+ * Phone: 16px inside the panel (24px from the screen edge). Computer: 20px inside the panel. */
+:root {
+  --page-gutter: 1.25rem;
+}
+@media (max-width: 767px) {
+  :root {
+    --page-gutter: 1rem;
+  }
+}
+/* The photo toolbar under a space's tabs gets the same air as on the other pages. */
+@media (min-width: 768px) {
+  main:has([data-testid='space-tabs']) [data-testid='filter-toolbar-root'] {
+    padding-top: 1rem;
+  }
 }
 
 /* Search bar (navbar global-search trigger): a touch taller, a larger magnifier
