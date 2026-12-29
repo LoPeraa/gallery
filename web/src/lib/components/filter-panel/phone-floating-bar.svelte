@@ -1,6 +1,10 @@
 <script lang="ts">
   import FilterToggleButton from '#lib/components/filter-panel/filter-toggle-button.svelte';
   import { getPhoneBar } from '#lib/components/filter-panel/phone-bar.svelte.ts';
+  import ScopedSearchButton from '#lib/components/search/scoped-search-button.svelte';
+  import { globalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
+  import { getSearchablePageState } from '#lib/utils/searchable-page-search.ts';
+  import { page } from '$app/state';
   import { usePhoneViewport } from '#lib/components/filter-panel/phone-viewport.svelte.ts';
   import TimelineGroupingControl from '#lib/components/timeline/TimelineGroupingControl.svelte';
   import OverviewSizeControl from '#lib/gallery/timeline/overview/OverviewSizeControl.svelte';
@@ -24,10 +28,11 @@
   const phoneBar = getPhoneBar();
   const phone = usePhoneViewport();
   const filters = $derived(phone.current ? phoneBar?.filters : undefined);
+  const searchable = $derived(phone.current && getSearchablePageState(new URL(page.url.href)).isSearchable);
   const hasPill = $derived(grouping !== undefined && onGroupingChange !== undefined);
 </script>
 
-{#if hasPill || filters}
+{#if hasPill || filters || searchable}
   <div
     class="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-20 flex justify-center px-4 md:hidden"
     data-testid="timeline-mobile-grouping-control-shell"
@@ -41,6 +46,10 @@
         {#if sizeControl && !phone.current}
           <div class="pointer-events-auto"><OverviewSizeControl variant="floating" {grouping} /></div>
         {/if}
+      {/if}
+      {#if searchable}
+        <!-- The page's magnifier, right of the pill: it opens the one search window. -->
+        <div class="pointer-events-auto rounded-full shadow-lg"><ScopedSearchButton onclick={() => globalSearchManager.open()} /></div>
       {/if}
     </div>
   </div>
