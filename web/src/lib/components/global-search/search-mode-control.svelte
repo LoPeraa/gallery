@@ -133,7 +133,7 @@
       data-scoped={scoped}
       onclick={() => (open = !open)}
       onkeydown={onMenuKeydown}
-      class="flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-2 py-1 text-[11px] font-semibold tracking-wide text-gray-600 transition-colors duration-150 hover:border-primary/50 hover:text-primary dark:border-immich-dark-gray dark:bg-immich-dark-bg dark:text-gray-300 dark:hover:text-primary {scoped
+      class="flex h-8 items-center gap-1.5 rounded-full border border-gray-300 bg-white px-3 text-[13px] font-medium text-gray-600 transition-colors duration-150 hover:border-primary/50 hover:text-primary dark:border-immich-dark-gray dark:bg-immich-dark-bg dark:text-gray-300 dark:hover:text-primary {scoped
         ? 'opacity-50'
         : ''}"
     >

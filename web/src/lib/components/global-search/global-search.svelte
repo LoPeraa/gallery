@@ -711,7 +711,7 @@
         />
         {#if !mediaQueryManager.pointerCoarse}
           <kbd
-            class="hidden shrink-0 rounded-lg border border-gray-300 bg-white px-2 py-1 font-mono text-[11px] font-semibold tracking-wide text-gray-500 sm:inline-block dark:border-immich-dark-gray dark:bg-immich-dark-bg dark:text-gray-300"
+            class="hidden h-8 shrink-0 items-center rounded-full border border-gray-300 bg-white px-3 text-[13px] font-medium text-gray-600 sm:inline-flex dark:border-immich-dark-gray dark:bg-immich-dark-bg dark:text-gray-300"
           >
             {hotkeyLabel}
           </kbd>
@@ -1065,7 +1065,9 @@
       >
         <div class="flex items-center gap-2 p-3 sm:p-4 sm:pb-2">
           <div
-            class="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-gray-100 ps-3.5 pe-2 dark:bg-white/[0.06] max-sm:[&_[data-testid=search-mode-chip-trigger]>span]:hidden"
+            class="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-gray-100 ps-3.5 pe-2 dark:bg-white/[0.06] {manager.albumScope
+              ? 'max-sm:[&_[data-testid=search-mode-chip-trigger]>span]:hidden'
+              : ''}"
           >
             <Icon icon={mdiMagnify} size="20" class="shrink-0 text-gray-500 {manager.albumScope ? 'max-sm:hidden' : ''}" />
             {@render albumChip()}
@@ -1513,7 +1515,7 @@
   {#if manager.albumScope}
     <span
       data-testid="album-scope-chip"
-      class="{margin} inline-flex max-w-[50%] shrink-0 items-center gap-1 rounded-full bg-primary py-1 ps-3.5 pe-1.5 text-[13px] font-medium text-white dark:text-black"
+      class="{margin} inline-flex max-w-[50%] shrink-0 items-center gap-1 rounded-full bg-primary h-8 ps-3.5 pe-1.5 text-[13px] font-medium text-white dark:text-black"
     >
       <span class="truncate">{manager.albumScope.name || '…'}</span>
       <button

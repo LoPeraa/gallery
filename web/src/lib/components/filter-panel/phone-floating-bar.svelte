@@ -28,7 +28,7 @@
   const phoneBar = getPhoneBar();
   const phone = usePhoneViewport();
   const filters = $derived(phone.current ? phoneBar?.filters : undefined);
-  const searchable = $derived(phone.current && getSearchablePageState(new URL(page.url.href)).isSearchable);
+  const searchable = $derived(phone.current && getSearchablePageState(new URL(page.url.href)).isSearchable && page.url.pathname.includes('/albums/'));
   const hasPill = $derived(grouping !== undefined && onGroupingChange !== undefined);
 </script>
 
