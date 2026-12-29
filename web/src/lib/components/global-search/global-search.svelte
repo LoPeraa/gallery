@@ -1,5 +1,6 @@
 <script lang="ts">
   import { clickOutside } from '#lib/actions/click-outside.ts';
+  import GlobalSearchAlbumSuggestions from '#lib/components/global-search/global-search-album-suggestions.svelte';
   import SearchModeControl from '#lib/components/global-search/search-mode-control.svelte';
   import { nextSearchMode } from '#lib/gallery/search/full-path-search.ts';
   import { isApplePlatform as isApplePlatformFor, searchHotkeyLabel } from '#lib/gallery/search/search-hotkey.ts';
@@ -672,10 +673,11 @@
         >
           <Icon icon={mdiMagnify} size="1.05em" aria-hidden />
         </span>
+        {@render albumChip()}
         <Command.Input
           bind:value={inputValue}
           aria-label={$t('cmdk_placeholder')}
-          placeholder={$t('cmdk_placeholder')}
+          placeholder={manager.albumScope ? 'Search this album' : $t('cmdk_placeholder')}
           maxlength={256}
           onfocus={openDropdown}
           onpointerdown={openModalOnTouch}
@@ -782,7 +784,9 @@
               status={manager.liveTypedSearchStatus}
               onSelect={(choice) => manager.selectLiveTypedSearchChoice(choice)}
             />
-            {#if inputValue.trim() === ''}
+            {#if inputValue.trim() === '' && manager.albumScope}
+              <GlobalSearchAlbumSuggestions />
+            {:else if inputValue.trim() === ''}
               {#if recentEntries.length > 0}
                 <Command.Group>
                   <Command.GroupHeading
@@ -901,6 +905,7 @@
                   <PhotoRow item={item as never} />
                 {/snippet}
               </GlobalSearchSection>
+{#if manager.albumScope}<GlobalSearchAlbumSuggestions />{/if}
               <GlobalSearchSection
                 heading={$t('cmdk_section_albums')}
                 status={manager.sections.albums}
@@ -1053,11 +1058,12 @@
         class="flex h-full min-h-0 flex-col"
       >
         <div class="flex items-center border-b border-gray-200 dark:border-gray-700">
+          {@render albumChip('ms-3')}
           <Command.Input
             bind:ref={modalInput}
             bind:value={inputValue}
             autofocus
-            placeholder={$t('cmdk_placeholder')}
+            placeholder={manager.albumScope ? 'Search this album' : $t('cmdk_placeholder')}
             maxlength={256}
             oninput={(event) => {
               inputEditRevision++;
@@ -1178,7 +1184,9 @@
                 status={manager.liveTypedSearchStatus}
                 onSelect={(choice) => manager.selectLiveTypedSearchChoice(choice)}
               />
-              {#if inputValue.trim() === ''}
+              {#if inputValue.trim() === '' && manager.albumScope}
+                <GlobalSearchAlbumSuggestions />
+              {:else if inputValue.trim() === ''}
                 {#if recentEntries.length > 0}
                   <Command.Group>
                     <Command.GroupHeading
@@ -1318,6 +1326,7 @@
                     <PhotoRow item={item as never} />
                   {/snippet}
                 </GlobalSearchSection>
+{#if manager.albumScope}<GlobalSearchAlbumSuggestions />{/if}
                 <!-- Albums + Spaces sit between Photos and People per the v1.1 plan's
                      declared section sequence. Headings use `cmdk_section_albums` /
                      `cmdk_section_spaces` (Task 24). `isPending` wiring reads
@@ -1473,3 +1482,26 @@
     </ModalBody>
   </Modal>
 {/if}
+
+{#snippet albumChip(margin = '')}
+  {#if manager.albumScope}
+    <span
+      data-testid="album-scope-chip"
+      class="{margin} inline-flex max-w-[50%] shrink-0 items-center gap-1 rounded-full bg-primary py-1 ps-3 pe-1 text-xs font-medium text-white dark:text-black"
+    >
+      <span class="truncate">In: {manager.albumScope.name || '…'}</span>
+      <button
+        type="button"
+        class="flex size-5 items-center justify-center rounded-full hover:bg-white/20"
+        aria-label="Search the whole library"
+        onpointerdown={(event) => event.preventDefault()}
+        onclick={(event) => {
+          event.stopPropagation();
+          manager.widenSearch();
+        }}
+      >
+        <Icon icon={mdiClose} size="14" />
+      </button>
+    </span>
+  {/if}
+{/snippet}

@@ -56,6 +56,10 @@ import {
   searchPerson,
   searchPlaces,
   searchSmart,
+  getAlbumInfo,
+  getFilterSuggestions,
+  getSearchSuggestions,
+  SearchSuggestionType,
   searchUsers,
   type AlbumNameDto,
   type MetadataSearchDto,
@@ -359,6 +363,53 @@ export class GlobalSearchManager {
     commands: idle,
   });
   activeItemId = $state<string | null>(null);
+  /** Opened from an album: everything searched and suggested stays in it, until the person removes the chip. */
+  albumScope = $state<{ id: string; name: string } | null>(null);
+  albumFacets = $state<{
+    people: Awaited<ReturnType<typeof getFilterSuggestions>>['people'];
+    tags: { id: string; value: string }[];
+    countries: string[];
+    cities: string[];
+    cameraMakes: string[];
+  } | null>(null);
+  private albumWidened = false;
+
+  private loadAlbumScope() {
+    const parts = getSearchablePageBasePath(page.url.pathname)?.split('/').filter(Boolean) ?? [];
+    const id = parts.includes('albums') ? parts[parts.indexOf('albums') + 1] : undefined;
+    this.albumWidened = false;
+    this.albumFacets = null;
+    this.albumScope = id ? { id, name: '' } : null;
+    if (!id) {
+      return;
+    }
+    void Promise.all([
+      getAlbumInfo({ id }),
+      getFilterSuggestions({ albumId: id }),
+      getSearchSuggestions({ $type: SearchSuggestionType.City, albumId: id }),
+    ]).then(([album, facets, cities]) => {
+      if (this.albumScope?.id === id) {
+        this.albumScope = { id, name: album.albumName };
+        this.albumFacets = { ...facets, cities: cities.filter((city): city is string => !!city) };
+      }
+    });
+  }
+
+  widenSearch() {
+    this.albumScope = null;
+    this.albumWidened = true;
+    this.setQuery(this.query, true);
+  }
+
+  addAlbumFilter(applyFilter: (filters: FilterState) => FilterState, names?: { personNames?: Map<string, string>; tagNames?: Map<string, string> }) {
+    this.navigateToFilteredResults({ applyFilter, names });
+    this.close();
+  }
+
+  private entityKeys(): ReadonlyArray<EntitySectionKey> {
+    const keys = ENTITY_KEYS_BY_SCOPE[this.scope];
+    return this.albumScope ? keys.filter((key) => key === 'photos') : keys;
+  }
   mlHealthy = $state(true);
   /**
   Monotonic counter bumped on every mid-session mutation of the cmdk-recent
@@ -719,6 +770,7 @@ export class GlobalSearchManager {
   open(presentation: SearchPresentation = 'modal') {
     this.isOpen = true;
     this.presentation = presentation;
+    this.loadAlbumScope();
     const currentPageSearchState = getSearchablePageState(currentPageUrl());
     const typedDisplayText = currentPageSearchState.isSearchable
       ? getTypedSearchDisplayText(page.url.pathname + page.url.search)
@@ -1660,7 +1712,8 @@ export class GlobalSearchManager {
   }
 
   private buildSearchDestination(text: string, filters?: FilterState): string {
-    const searchablePageUrl = buildSearchablePageUrl(currentPageUrl(), text, this.searchSortOrder, filters);
+    const from = this.albumWidened ? new URL('/photos', page.url.href) : currentPageUrl();
+    const searchablePageUrl = buildSearchablePageUrl(from, text, this.searchSortOrder, filters);
     if (searchablePageUrl) {
       return searchablePageUrl;
     }
@@ -1703,14 +1756,15 @@ export class GlobalSearchManager {
     target?: URL;
     names?: { personNames?: Map<string, string>; tagNames?: Map<string, string> };
   }): void {
-    const current = options.target
+    const current = options.target || this.albumWidened
       ? createFilterState()
       : (this.searchablePageFiltersProvider?.() ?? createFilterState());
     const filters = options.applyFilter({ ...current });
     // Ephemeral URL object for destination construction only; no reactive state is retained.
     // eslint-disable-next-line svelte/prefer-svelte-reactivity
     const fallback = new URL('/photos', page.url.href);
-    const base = options.target ?? (getSearchablePageBasePath(page.url.pathname) ? currentPageUrl() : fallback);
+    const stay = !this.albumWidened && getSearchablePageBasePath(page.url.pathname);
+    const base = options.target ?? (stay ? currentPageUrl() : fallback);
     const destination = buildSearchablePageUrl(base, '', this.searchSortOrder, filters) ?? '/photos';
     if (options.names) {
       storeTypedSearchNames(destination, {
@@ -2550,7 +2604,7 @@ export class GlobalSearchManager {
     // sections reset to idle synchronously so the debounce window doesn't flash
     // stale photo results under an @ scope. (`Array.includes` over a tiny tuple — not
     // a Set — to satisfy svelte/prefer-svelte-reactivity.)
-    const inScope = ENTITY_KEYS_BY_SCOPE[this.scope];
+    const inScope = this.entityKeys();
     for (const key of ['photos', 'people', 'places', 'tags', 'albums', 'spaces'] as const) {
       if (!inScope.includes(key)) {
         this.sections[key] = idle;
@@ -2618,7 +2672,7 @@ export class GlobalSearchManager {
     const scope = this.scope;
     const payload = this.payload;
     const providerPayload = this.getSearchProviderPayload();
-    const inScope = ENTITY_KEYS_BY_SCOPE[scope];
+    const inScope = this.entityKeys();
     for (const key of ['photos', 'people', 'places', 'tags', 'albums', 'spaces'] as const) {
       if (!inScope.includes(key)) {
         this.sections[key] = idle;
@@ -2629,7 +2683,7 @@ export class GlobalSearchManager {
     // runNavigationProvider() call in setQuery and must NOT join the async
     // batch dispatch. Albums / spaces dispatch through their provider.run()
     // which delegates to runAlbums() / runSpaces() — see buildProviders().
-    for (const key of ENTITY_KEYS_BY_SCOPE[scope]) {
+    for (const key of inScope) {
       const provider = this.providers[key];
       if (key === 'tags' && this.tagsDisabled) {
         this.sections.tags = tagCacheTooLarge;
@@ -2924,7 +2978,7 @@ export class GlobalSearchManager {
             // for the whole PIN window (#869). Pin it so palette results never vary with the
             // PIN state; the locked folder has its own dedicated view.
             const response = await searchSmart(
-              { smartSearchDto: { query, size: 5, withSharedSpaces: true, visibility: AssetVisibility.Timeline } },
+              { smartSearchDto: { query, size: 5, withSharedSpaces: true, visibility: AssetVisibility.Timeline, ...(this.albumScope && { albumIds: [this.albumScope.id] }) } },
               { signal },
             );
             const items = response.assets.items;
@@ -2942,6 +2996,7 @@ export class GlobalSearchManager {
             size: 5,
             visibility: AssetVisibility.Timeline,
             withSharedSpaces: true,
+            ...(this.albumScope && { albumIds: [this.albumScope.id] }),
             ...(mode === 'metadata' && { originalFileName: query }),
             ...(mode === 'description' && { description: query }),
             ...(mode === 'ocr' && { ocr: query }),
