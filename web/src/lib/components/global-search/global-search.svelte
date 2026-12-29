@@ -18,13 +18,13 @@
   } from '#lib/utils/typed-search/typed-search-live-suggestions.ts';
   import { getTypedSearchDisplayText } from '#lib/utils/typed-search/typed-search-name-cache.ts';
   import { Icon, IconButton, Modal, ModalBody, modalManager } from '@immich/ui';
-  import { mdiClose, mdiMagnify } from '@mdi/js';
+  import { mdiClose, mdiDockRight, mdiMagnify } from '@mdi/js';
   import { Command } from 'bits-ui';
   import { t } from 'svelte-i18n';
   import { page } from '$app/state';
   import GlobalSearchCommandsSection from './global-search-commands-section.svelte';
-  import GlobalSearchFooter from './global-search-footer.svelte';
   import GlobalSearchNavigationSections from './global-search-navigation-sections.svelte';
+  import GlobalSearchAlbumPreview from './global-search-album-preview.svelte';
   import GlobalSearchPreview from './global-search-preview.svelte';
   import GlobalSearchSection from './global-search-section.svelte';
   import LiveTypedFilterSection from './live-typed-filter-section.svelte';
@@ -311,7 +311,13 @@
     const items = status.items.filter((i) => (i as NavigationItem).id !== top.id);
     return { status: 'ok' as const, items, total: items.length };
   });
-  const showPreview = $derived(mediaQueryManager.minLg);
+  // The preview pane can be hidden; the choice is remembered on this device.
+  let previewOpen = $state(localStorage.getItem('cmdk-preview') !== '0');
+  const togglePreview = () => {
+    previewOpen = !previewOpen;
+    localStorage.setItem('cmdk-preview', previewOpen ? '1' : '0');
+  };
+  const showPreview = $derived(mediaQueryManager.minLg && previewOpen);
   // Progress stripe: only show after a 200ms grace window counted from when the batch's
   // requests actually go out. During the debounce `batchInFlight` is already true but
   // `batchInFlightStartedAt` is +Infinity (nothing fired), so no timer is armed then; at
@@ -1043,7 +1049,7 @@
     closeOnEsc={false}
     closeOnBackdropClick={true}
     onClose={() => manager.close()}
-    class="p-0! motion-reduce:transform-none motion-reduce:transition-none"
+    class="overflow-hidden border-0 p-0! motion-reduce:transform-none motion-reduce:transition-none sm:rounded-3xl [&>div>div:first-child]:hidden"
   >
     <ModalBody class="p-0!">
       <span class="sr-only" id="global-search-label">{$t('global_search')}</span>
@@ -1055,15 +1061,21 @@
         bind:value={() => selectedValue, syncSelectedValueFromBits}
         aria-labelledby="global-search-label"
         onkeydown={onKeyDown}
-        class="flex h-full min-h-0 flex-col"
+        class="flex h-full min-h-0 flex-col [&_[data-command-group-heading]]:text-sm [&_[data-command-group-heading]]:tracking-normal [&_[data-command-group-heading]]:text-gray-900 [&_[data-command-group-heading]]:normal-case dark:[&_[data-command-group-heading]]:text-gray-100 [&_[data-command-item]>div]:rounded-full"
       >
-        <div class="flex items-center border-b border-gray-200 dark:border-gray-700">
-          {@render albumChip('ms-3')}
+        <div class="flex items-center gap-2 p-3 sm:p-4 sm:pb-2">
+          <div
+            class="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-gray-100 ps-3.5 pe-2 dark:bg-white/[0.06] max-sm:[&_[data-testid=search-mode-chip-trigger]>span]:hidden"
+          >
+            <Icon icon={mdiMagnify} size="20" class="shrink-0 text-gray-500 {manager.albumScope ? 'max-sm:hidden' : ''}" />
+            {@render albumChip()}
           <Command.Input
             bind:ref={modalInput}
             bind:value={inputValue}
             autofocus
-            placeholder={manager.albumScope ? $t('cmdk_album_scope_placeholder') : $t('cmdk_placeholder')}
+            placeholder={manager.albumScope
+                ? $t(mediaQueryManager.pointerCoarse ? 'search' : 'cmdk_album_scope_placeholder')
+                : $t('cmdk_placeholder')}
             maxlength={256}
             oninput={(event) => {
               inputEditRevision++;
@@ -1078,26 +1090,39 @@
               manager.setInputComposing(false);
               syncInputCaret(event);
             }}
-            class="min-w-0 flex-1 bg-transparent px-4 py-3 text-sm focus:outline-none"
+            class="min-w-0 flex-1 bg-transparent text-sm focus:outline-none"
           />
+            <SearchModeControl
+              variant="chip"
+              mode={manager.mode}
+              onSelect={(next) => manager.setMode(next)}
+              scoped={manager.scope !== 'all'}
+              smartUnavailable={!manager.mlHealthy}
+            />
+          </div>
+          {#if mediaQueryManager.minLg}
+            <IconButton
+              icon={mdiDockRight}
+              size="small"
+              variant={previewOpen ? 'filled' : 'ghost'}
+              shape="round"
+              color={previewOpen ? 'primary' : 'secondary'}
+              onclick={togglePreview}
+              aria-pressed={previewOpen}
+              aria-label={$t('cmdk_toggle_preview')}
+              title={$t('cmdk_toggle_preview')}
+            />
+          {/if}
           <IconButton
             icon={mdiClose}
             size="small"
             variant="ghost"
             shape="round"
             color="secondary"
-            class="me-2"
             onclick={clearOrClose}
             aria-label={inputValue === '' ? $t('close') : $t('clear')}
           />
         </div>
-        <SearchModeControl
-          variant="rail"
-          mode={manager.mode}
-          onSelect={(next) => manager.setMode(next)}
-          scoped={manager.scope !== 'all'}
-          smartUnavailable={!manager.mlHealthy}
-        />
         <TypedSearchTokenRail tokens={manager.typedSearchDisplayTokens} />
         {#if showProgressStripe}
           <div
@@ -1123,9 +1148,7 @@
                and the rows' `truncate` class ellipsizes long text. -->
         <div class="flex min-h-0 flex-1 sm:h-[520px] sm:max-h-[80vh] sm:flex-none">
           <div
-            class="flex min-h-0 min-w-0 flex-1 flex-col {showPreview
-              ? 'border-e border-gray-200 dark:border-gray-700'
-              : ''}"
+            class="flex min-h-0 min-w-0 flex-1 flex-col px-1 sm:px-2"
           >
             {#if manager.mode === 'smart' && !manager.mlHealthy && inputValue.trim() !== '' && manager.scope === 'all'}
               <div class="mx-3 mt-3 rounded-md bg-subtle/60 px-3 py-2 text-xs">
@@ -1470,14 +1493,17 @@
             </Command.List>
           </div>
           {#if showPreview}
-            <div data-cmdk-preview class="min-h-0 w-[280px] shrink-0 overflow-y-auto">
-              <GlobalSearchPreview activeItem={manager.getActiveItem()} />
+            <div data-cmdk-preview class="my-3 me-4 min-h-0 w-[300px] shrink-0 overflow-y-auto rounded-2xl bg-gray-100 dark:bg-white/[0.04]">
+              {#if manager.albumScope && selectedValue.startsWith('album-')}
+                <GlobalSearchAlbumPreview value={selectedValue} />
+              {:else}
+                <GlobalSearchPreview activeItem={manager.getActiveItem()} />
+              {/if}
             </div>
           {/if}
         </div>
 
         <div aria-live="polite" aria-atomic="true" class="sr-only">{manager.announcementText}</div>
-        <GlobalSearchFooter />
       </Command.Root>
     </ModalBody>
   </Modal>
@@ -1485,18 +1511,14 @@
 
 {#snippet albumChip(margin = '')}
   {#if manager.albumScope}
-    <!-- Same look as the typed filter tokens of this window (typed-search-token-rail). -->
     <span
       data-testid="album-scope-chip"
-      class="{margin} inline-flex min-h-7 max-w-[50%] shrink-0 items-stretch overflow-hidden rounded-full border border-gray-200 bg-white/80 text-xs leading-none text-gray-800 shadow-sm ring-1 shadow-black/5 ring-white/10 dark:border-gray-600/70 dark:bg-white/[0.07] dark:text-gray-100"
+      class="{margin} inline-flex max-w-[50%] shrink-0 items-center gap-1 rounded-full bg-primary py-1 ps-3.5 pe-1.5 text-[13px] font-medium text-white dark:text-black"
     >
-      <span class="hidden items-center bg-gray-100/90 px-2 py-1.5 sm:flex font-semibold tracking-[0.08em] text-gray-600 uppercase dark:bg-white/[0.08] dark:text-gray-300">
-        {$t('album')}
-      </span>
-      <span class="flex min-w-0 items-center ps-2.5 py-1.5"><span class="truncate">{manager.albumScope.name || '…'}</span></span>
+      <span class="truncate">{manager.albumScope.name || '…'}</span>
       <button
         type="button"
-        class="flex items-center ps-1.5 pe-2 text-gray-500 hover:text-primary dark:text-gray-400"
+        class="flex size-5 items-center justify-center rounded-full hover:bg-white/20"
         aria-label={$t('cmdk_album_scope_remove')}
         title={$t('cmdk_album_scope_remove')}
         onpointerdown={(event) => event.preventDefault()}
