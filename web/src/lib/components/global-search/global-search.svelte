@@ -83,6 +83,26 @@
     manager.setActiveItem(value);
   }
 
+  const rowLook =
+    '[&_[data-command-list]]:cursor-default [&_[data-command-list]]:select-none [&_[data-command-item]]:cursor-pointer [&_[data-command-group-heading]]:text-sm [&_[data-command-group-heading]]:tracking-normal [&_[data-command-group-heading]]:text-gray-900 [&_[data-command-group-heading]]:normal-case dark:[&_[data-command-group-heading]]:text-gray-100 [&_[data-command-item]>div]:rounded-full';
+
+  // bits-ui's own hover is refused while the top "Search ..." row holds the highlight, so the pointer is followed here.
+  function followPointer(event: PointerEvent) {
+    if (event.pointerType !== 'mouse') {
+      return;
+    }
+    const target = event.target as HTMLElement;
+    if (manager.topSearchMatch && target.closest('[data-cmdk-top-result-search] button')) {
+      setSelectedValue(manager.topSearchMatch.id);
+      selectedValue = '';
+      return;
+    }
+    const value = target.closest<HTMLElement>('[data-command-item]')?.dataset.value;
+    if (value && value !== manager.activeItemId) {
+      setSelectedValue(value);
+    }
+  }
+
   function syncSelectedValueFromBits(value: string) {
     if (manager.activeItemId === manager.topSearchMatch?.id) {
       selectedValue = '';
@@ -675,7 +695,8 @@
       bind:value={() => selectedValue, syncSelectedValueFromBits}
       aria-labelledby="global-search-dropdown-label"
       onkeydown={onKeyDown}
-      class="min-w-0"
+      onpointermove={followPointer}
+      class="min-w-0 {rowLook}"
     >
       <div
         data-testid="cmdk-input-trigger"
@@ -721,7 +742,7 @@
       {#if showDropdownPanel}
         <div
           data-cmdk-dropdown-panel
-          class="absolute inset-s-0 top-full z-50 mt-2 w-full overflow-hidden rounded-xl border border-gray-200/90 bg-white/95 shadow-[0_18px_48px_rgba(15,23,42,0.18)] backdrop-blur-md dark:border-gray-700/90 dark:bg-immich-dark-bg/95"
+          class="absolute inset-s-0 top-full z-50 mt-2 w-full overflow-hidden rounded-3xl border border-gray-200/90 bg-light shadow-[0_18px_48px_rgba(15,23,42,0.18)] dark:border-white/10 dark:bg-subtle"
         >
           {#if showProgressStripe}
             <div
@@ -744,7 +765,7 @@
           {/if}
           <TypedSearchTokenRail tokens={manager.typedSearchDisplayTokens} />
           <Command.List
-            class="max-h-[min(520px,calc(100vh-8rem))] overflow-y-auto pb-2 {manager.typedSearchDisplayTokens.length > 0
+            class="max-h-[min(520px,calc(100vh-8rem))] overflow-y-auto px-2 pb-2 {manager.typedSearchDisplayTokens.length > 0
               ? 'pt-1'
               : 'pt-2'}"
           >
@@ -841,7 +862,7 @@
                       type="button"
                       onclick={() =>
                         manager.topSearchMatch && void manager.activateSearch(manager.topSearchMatch.rawQuery)}
-                      class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-start {manager.activeItemId ===
+                      class="flex w-full cursor-pointer items-center gap-3 rounded-full px-3 py-2 text-start {manager.activeItemId ===
                       manager.topSearchMatch.id
                         ? 'bg-primary/10'
                         : ''}"
@@ -1061,7 +1082,8 @@
         bind:value={() => selectedValue, syncSelectedValueFromBits}
         aria-labelledby="global-search-label"
         onkeydown={onKeyDown}
-        class="flex h-full min-h-0 flex-col [&_[data-command-group-heading]]:text-sm [&_[data-command-group-heading]]:tracking-normal [&_[data-command-group-heading]]:text-gray-900 [&_[data-command-group-heading]]:normal-case dark:[&_[data-command-group-heading]]:text-gray-100 [&_[data-command-item]>div]:rounded-full"
+        onpointermove={followPointer}
+        class="flex h-full min-h-0 flex-col {rowLook}"
       >
         <div class="flex items-center gap-2 p-3 sm:p-4 sm:pb-2">
           <div class="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-gray-100 ps-3.5 pe-2 dark:bg-white/[0.06]">
@@ -1277,7 +1299,7 @@
                         type="button"
                         onclick={() =>
                           manager.topSearchMatch && void manager.activateSearch(manager.topSearchMatch.rawQuery)}
-                        class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-start {manager.activeItemId ===
+                        class="flex w-full cursor-pointer items-center gap-3 rounded-full px-3 py-2 text-start {manager.activeItemId ===
                         manager.topSearchMatch.id
                           ? 'bg-primary/10'
                           : ''}"
