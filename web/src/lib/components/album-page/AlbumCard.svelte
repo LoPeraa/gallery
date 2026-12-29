@@ -29,7 +29,7 @@
 </script>
 
 <div
-  class="group relative rounded-2xl border border-transparent p-3 hover:border-gray-200 hover:bg-gray-100 dark:hover:border-gray-800 dark:hover:bg-gray-900"
+  class="group relative rounded-2xl border border-transparent p-3 max-sm:p-0 hover:border-gray-200 hover:bg-gray-100 dark:hover:border-gray-800 dark:hover:bg-gray-900"
   data-testid="album-card"
 >
   {#if contextMenuItems}

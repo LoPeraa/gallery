@@ -39,11 +39,13 @@
     </div>
   {/snippet}
 
-  <PlacesList
-    {places}
-    userSettings={$placesViewSettings}
-    {searchQuery}
-    bind:searchResultCount
-    bind:placesGroupIds={placesGroups}
-  />
+  <div class="md:ps-3">
+    <PlacesList
+      {places}
+      userSettings={$placesViewSettings}
+      {searchQuery}
+      bind:searchResultCount
+      bind:placesGroupIds={placesGroups}
+    />
+  </div>
 </UserPageLayout>

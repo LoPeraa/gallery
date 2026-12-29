@@ -102,7 +102,7 @@
   {/if}
 
   <main class="relative">
-    <div class="{scrollbarClass} absolute {hasTitleClass} w-full overflow-y-auto p-2 {gutter ? 'md:ps-5' : ''}" {...rest}>
+    <div class="{scrollbarClass} absolute {hasTitleClass} w-full overflow-y-auto p-2 max-md:px-(--page-gutter) {gutter ? 'md:ps-(--page-gutter)' : ''}" {...rest}>
       {@render children?.()}
     </div>
 

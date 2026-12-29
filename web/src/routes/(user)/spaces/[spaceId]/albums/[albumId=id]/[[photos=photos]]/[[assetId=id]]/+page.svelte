@@ -399,7 +399,7 @@
         {/if}
 
         {#if filtered.hasActiveFilters}
-          <div class="mb-4 shrink-0 max-sm:-ms-2">
+          <div class="mb-4 shrink-0">
             <ActiveFiltersBar
               embedded={phone.current}
               filters={filtered.filters}

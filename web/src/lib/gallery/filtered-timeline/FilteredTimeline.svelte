@@ -221,7 +221,7 @@
     <!-- Beside the open panel: 24px, like the page margin. Without it, the content starts where the page title does. -->
     <div
       class="flex flex-1 flex-col overflow-hidden {surface
-        ? 'pl-2 md:pl-6'
+        ? 'max-md:px-4 md:pl-6'
         : controller.filterCollapsed
           ? 'md:pl-3'
           : 'md:pl-6'}"
