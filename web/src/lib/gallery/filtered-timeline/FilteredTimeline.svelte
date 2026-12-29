@@ -1,10 +1,16 @@
 <script lang="ts">
   import OnEvents from '#lib/components/OnEvents.svelte';
   import ActiveFiltersBar from '#lib/components/filter-panel/active-filters-bar.svelte';
+  import FilterDrawer from '#lib/components/filter-panel/filter-drawer.svelte';
   import FilterPanel from '#lib/components/filter-panel/filter-panel.svelte';
+  import FilterToggleButton from '#lib/components/filter-panel/filter-toggle-button.svelte';
   import FilterToolbar from '#lib/components/filter-panel/filter-toolbar.svelte';
+  import { PhoneBar, setPhoneBar } from '#lib/components/filter-panel/phone-bar.svelte.ts';
+  import PhoneFloatingBar from '#lib/components/filter-panel/phone-floating-bar.svelte';
+  import { usePhoneViewport } from '#lib/components/filter-panel/phone-viewport.svelte.ts';
   import SearchAddAllButton from '#lib/components/search/SearchAddAllButton.svelte';
   import SmartSearchResults from '#lib/components/search/smart-search-results.svelte';
+  import FilteredEmptyState from '#lib/gallery/filtered-timeline/FilteredEmptyState.svelte';
   import LibraryViewFilter from '#lib/gallery/library-view/LibraryViewFilter.svelte';
   import { libraryViewChips } from '#lib/gallery/library-view/library-view.svelte.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
@@ -33,6 +39,8 @@
     searchButton?: boolean;
     /** The route is itself a filter (a person): "Add all N to…" shows without any active filter too. */
     implicitFilter?: boolean;
+    /** A page with a title: on a phone, the place of the chosen filters is kept while none is chosen. */
+    reserveFilters?: boolean;
     /** Remount the timeline when assets go to a space hidden from my timeline (#1041). */
     reloadOnHiddenSpaceAdd?: boolean;
     testId?: string;
@@ -41,9 +49,8 @@
     /** An "add photos" picker's filters, shown instead of the route's while `picking`. */
     picker?: AssetPickerFilters;
     picking?: boolean;
-    /** Replaces the timeline while it is empty only because of the filters. */
-    filteredEmpty?: { message: string; clearLabel: string };
-    isFilteredEmpty?: boolean;
+    /** The page shows the no-match screen in the timeline's `empty` snippet, under its leading content. */
+    emptyInTimeline?: boolean;
     /** Render as the route's `<main>` with this class, so the upstream `<Timeline>` keeps its place. */
     mainClass?: string;
     /** Content after the timeline column inside `<main>` (absolutely positioned overlays). */
@@ -58,39 +65,73 @@
     resultCount = true,
     searchButton = true,
     implicitFilter = false,
+    reserveFilters = false,
     reloadOnHiddenSpaceAdd = false,
     testId,
     surface = false,
     picker,
     picking = false,
-    filteredEmpty,
-    isFilteredEmpty = false,
+    emptyInTimeline = false,
     mainClass,
     overlay,
   }: Props = $props();
 
+  // On a phone the panel opens over the page, from the button in the toolbar. Whether it is open is kept
+  // here, not in the saved "collapsed" preference of the desktop, so that preference cannot open it by itself.
+  const phone = usePhoneViewport();
+  let phoneOpen = $state(false);
+  $effect(() => {
+    if (!phone.current) {
+      phoneOpen = false;
+    }
+  });
+  // The drawer's own collapse control closes it; it never persists as "collapsed".
+  const closeOnCollapse = (collapsed: boolean | undefined) => {
+    if (collapsed) {
+      phoneOpen = false;
+    }
+  };
+  let pickerCollapsed = $state<boolean>();
   const selecting = $derived(assetMultiSelectManager.selectionActive);
   const pickerOpen = $derived(!!picker && picking);
   const pinnedChips = $derived(controller.libraryViewActive ? libraryViewChips() : []);
+  // Hidden, never unmounted, while the filters match nothing: leaving unmounts the `<Timeline>`, which resets
+  // its manager, so the page would read as not loaded, mount the timeline again and loop on a blank screen.
+  const filteredEmpty = $derived(
+    controller.isLoadedEmpty && (pickerOpen ? (picker?.activeCount ?? 0) : controller.activeFilterCount) > 0,
+  );
+  const ownEmptyState = $derived(filteredEmpty && (!emptyInTimeline || pickerOpen));
   const showFiltersBar = $derived(controller.hasActiveFilters || pinnedChips.length > 0);
   const showAddAll = $derived(
     implicitFilter && !selecting && !!controller.onAddAllToCollection && controller.totalAssetCount > 0,
   );
   const showFilterButton = $derived(
-    controller.filterCollapsed && controller.isBrowse && !controller.isTimelineEmpty && !selecting,
+    !phone.current && controller.filterCollapsed && controller.isBrowse && !controller.isTimelineEmpty && !selecting,
   );
+  // The phone's floating bar takes the filter button (the toolbar keeps it from 640 px up).
+  const phoneBar = new PhoneBar(() => ({
+    filters:
+      chrome && !picking && controller.isBrowse && (!controller.isTimelineEmpty || filteredEmpty) && !selecting
+        ? { active: controller.activeFilterCount > 0 || controller.libraryViewActive, onOpen: () => (phoneOpen = true) }
+        : undefined,
+  }));
+  setPhoneBar(phoneBar);
 </script>
 
 {#snippet libraryViewSection()}
   <LibraryViewFilter />
 {/snippet}
 
-{#snippet panel()}
+{#snippet panel(drawer: boolean)}
   {#if picker && picking}
     {#key `picker-${controller.config.entityKey?.() ?? ''}`}
       <FilterPanel
         config={picker.config}
         bind:filters={picker.filters}
+        bind:collapsed={
+          () => (drawer ? false : pickerCollapsed), (v) => (drawer ? closeOnCollapse(v) : (pickerCollapsed = v))
+        }
+        persistCollapsed={!drawer}
         timeBuckets={controller.loadedTimeBuckets()}
         storageKey={controller.storageKey}
         hidden={controller.isLoadedEmpty && picker.activeCount === 0}
@@ -101,7 +142,11 @@
     {#key controller.showSearchResults ? `${controller.panelKey}:${$lang}` : controller.panelKey}
       <FilterPanel
         bind:filters={controller.filters}
-        bind:collapsed={controller.filterCollapsed}
+        bind:collapsed={
+          () => !drawer && controller.filterCollapsed,
+          (v) => (drawer ? closeOnCollapse(v) : (controller.filterCollapsed = v))
+        }
+        persistCollapsed={!drawer}
         externalToggle
         config={controller.panelConfig}
         timeBuckets={controller.panelTimeBuckets}
@@ -147,40 +192,63 @@
 
 {#snippet content()}
   <div class="flex h-full" data-testid={testId}>
-    {#if chrome && surface}
+    <!-- Text results, or the no-match screen, replace the timeline and with it its floating bar: the bar stays,
+         without the pill for text results: they are sorted by relevance. -->
+    {#if (controller.showSearchResults || ownEmptyState) && !pickerOpen && !selecting}
+      <PhoneFloatingBar
+        grouping={controller.isBrowse && !controller.showSearchResults ? controller.grouping : undefined}
+        onGroupingChange={controller.onGroupingChange}
+      />
+    {/if}
+    {#if phone.current}
+      {#if chrome && phoneOpen}
+        <FilterDrawer onClose={() => (phoneOpen = false)} testId="filter-drawer-overlay">
+          {@render panel(true)}
+        </FilterDrawer>
+      {/if}
+    {:else if chrome && surface}
       <!-- No UserPageLayout card to blend into here: give the panel the app's surface radius and an
            inset from the window edge, so it reads as a floating panel. Its top lines up with the Years / Months / All pill.
            The panel's own two boxes are rounded: clipping them here leaves see-through corners in Chrome on a 2x screen. -->
       <div class="h-full shrink-0 pt-2 pb-4 max-md:pt-4">
         <div class="h-full *:*:rounded-lg *:rounded-lg" data-testid="album-filter-panel-surface">
-          {@render panel()}
+          {@render panel(false)}
         </div>
       </div>
     {:else if chrome}
-      {@render panel()}
+      {@render panel(false)}
     {/if}
     <!-- pl-2 is the gutter every filter panel + timeline page shares. -->
     <div class="flex flex-1 flex-col overflow-hidden pl-2">
       {#if picker && picking}
-        {#if picker.activeCount > 0}
-          <ActiveFiltersBar
-            filters={picker.filters}
-            resultCount={controller.totalAssetCount}
-            personNames={picker.personNames}
-            tagNames={picker.tagNames}
-            onRemoveFilter={picker.onRemoveFilter}
-            onClearAll={picker.onClearAll}
-          />
-        {/if}
+        <!-- On a phone the picker's panel is the same drawer, opened from this button, in front of the chips. -->
+        <div class={phone.current ? 'flex items-center gap-1 ps-2 pb-2' : 'contents'}>
+          {#if phone.current && chrome && !(controller.isLoadedEmpty && picker.activeCount === 0)}
+            <FilterToggleButton active={picker.activeCount > 0} onExpand={() => (phoneOpen = true)} />
+          {/if}
+          {#if picker.activeCount > 0}
+            <div class={phone.current ? 'min-w-0 flex-1' : 'contents'}>
+              <ActiveFiltersBar
+                filters={picker.filters}
+                resultCount={controller.totalAssetCount}
+                personNames={picker.personNames}
+                tagNames={picker.tagNames}
+                onRemoveFilter={picker.onRemoveFilter}
+                onClearAll={picker.onClearAll}
+              />
+            </div>
+          {/if}
+        </div>
       {:else if chrome}
         <FilterToolbar
-          class={`${surface ? 'mb-2 max-md:pt-4' : 'mb-2'} ${showFiltersBar || showFilterButton ? '' : 'hidden md:flex'}`}
+          class={`${surface ? 'mb-2 max-md:pt-4 max-sm:pt-6' : 'mb-2'} ${showFiltersBar || showFilterButton || reserveFilters ? '' : 'hidden md:flex'}`}
           grouping={controller.grouping}
           onGroupingChange={controller.onGroupingChange}
           showGrouping={controller.isBrowse && !controller.showSearchResults && !selecting}
           showFilters={showFiltersBar || showAddAll}
           filtersActive={controller.hasActiveFilters}
-          filters={showFiltersBar ? filtersBar : addAllButton}
+          filters={showFiltersBar ? filtersBar : showAddAll ? addAllButton : undefined}
+          {reserveFilters}
           {showFilterButton}
           filterActive={controller.activeFilterCount > 0 || controller.libraryViewActive}
           onExpandFilters={() => (controller.filterCollapsed = false)}
@@ -207,22 +275,22 @@
             {...controller.config.scope()}
             {...searchResults}
             total={controller.smartFacetTotal}
+            onClear={controller.clearSearchAndFilters}
           />
-        {:else if filteredEmpty && isFilteredEmpty}
-          <div class="flex flex-1 flex-col items-center justify-center gap-2" data-testid="empty-state-message">
-            <p class="text-sm text-(--fg-muted)">{filteredEmpty.message}</p>
-            <button
-              type="button"
-              class="text-sm text-(--primary)"
-              onclick={pickerOpen ? picker?.onClearAll : controller.onClearAll}
-            >
-              {filteredEmpty.clearLabel}
-            </button>
-          </div>
         {:else}
-          {#key controller.timelineReloadToken}
-            {@render children()}
-          {/key}
+          {#if ownEmptyState}
+            <FilteredEmptyState
+              message={$t('space_album_no_photos_match_filters')}
+              description={$t('filtered_empty_clear_hint')}
+              clearLabel={$t('timeline_empty_clear_filters')}
+              onClear={pickerOpen ? picker?.onClearAll : controller.onClearAll}
+            />
+          {/if}
+          <div class={ownEmptyState ? 'hidden' : 'contents'}>
+            {#key controller.timelineReloadToken}
+              {@render children()}
+            {/key}
+          </div>
         {/if}
       </TimelineHold>
     </div>

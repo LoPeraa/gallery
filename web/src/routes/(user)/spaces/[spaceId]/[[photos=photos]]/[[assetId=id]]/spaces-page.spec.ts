@@ -21,6 +21,11 @@ import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 import SpacesPage from './+page.svelte';
 
+// These pages expect the filter panel beside the photos, as on a computer: the test browser is phone-wide (414 px).
+beforeEach(async () => {
+  await page.viewport(1280, 900);
+});
+
 const OVER_SPACE_ASSET_LIMIT = 50_001;
 
 const {
@@ -1094,8 +1099,14 @@ describe('Spaces page search URL state', () => {
 
     await renderPage();
 
-    await expect.element(page.getByTestId('empty-state-message')).toMatchTextContent('spaces_no_filtered_assets');
-    await expect.element(page.getByTestId('timeline-stub')).not.toBeInTheDocument();
+    await expect
+      .element(page.getByTestId('empty-state-message'))
+      .toMatchTextContent('space_album_no_photos_match_filters');
+    await expect.element(page.getByTestId('empty-state-message')).toMatchTextContent('filtered_empty_clear_hint');
+    await expect.element(page.getByTestId('empty-state-clear')).toBeInTheDocument();
+    // Hidden, not unmounted: unmounting resets the timeline's manager and the page would mount it again, forever.
+    await expect.element(page.getByTestId('timeline-stub')).toBeInTheDocument();
+    expect(page.getByTestId('timeline-stub').element().closest('.hidden')).not.toBeNull();
   });
 
   it('passes grouping state and change handler into the space Timeline for mobile placement', async () => {

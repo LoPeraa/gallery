@@ -191,6 +191,11 @@ beforeAll(() => {
   });
 });
 
+// These pages expect the filter panel beside the photos, as on a computer: the test browser is phone-wide (414 px).
+beforeEach(async () => {
+  await page.viewport(1280, 900);
+});
+
 describe('Spaces person detail page', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -215,6 +220,26 @@ describe('Spaces person detail page', () => {
     sdkMock.getSearchOptions.mockResolvedValue({ people: [] } as never);
     sdkMock.getSearchSuggestions.mockResolvedValue([] as never);
     timelineStub.assetCount = 1;
+  });
+
+  it('keeps the person above the message when the filters match nothing, and its button clears them', async () => {
+    timelineStub.assetCount = 0;
+    await renderPage();
+    await expect.element(page.getByTestId('empty-state-message')).not.toBeInTheDocument();
+
+    await userEvent.click(page.getByTestId('rating-star-4'));
+
+    const timeline = page.getByTestId('space-person-timeline').element();
+    await expect.element(page.getByTestId('empty-state-message')).toBeInTheDocument();
+    expect(page.getByTestId('empty-state-message').elements()).toHaveLength(1);
+    expect(timeline.closest('.hidden')).toBeNull();
+    expect(timeline.contains(page.getByTestId('empty-state-message').element())).toBe(true);
+    await expect.element(page.getByTestId('person-timeline-header')).toBeInTheDocument();
+
+    await userEvent.click(page.getByTestId('empty-state-clear'));
+
+    await expect.element(page.getByTestId('empty-state-message')).not.toBeInTheDocument();
+    await expect.element(page.getByTestId('timeline-options')).not.toMatchTextContent('"rating":4');
   });
 
   it('loads person metadata without fetching a separate asset id grid', async () => {

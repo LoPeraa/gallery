@@ -11,6 +11,11 @@ import { page, userEvent } from 'vitest/browser';
 import { goto } from '$app/navigation';
 import RecentlyAddedPage from './+page.svelte';
 
+// These pages expect the filter panel beside the photos, as on a computer: the test browser is phone-wide (414 px).
+beforeEach(async () => {
+  await page.viewport(1280, 900);
+});
+
 const { mockPage, mockAssetMultiSelectManager, mockAuthManager, mockRegisterSearchablePageFilters } = vi.hoisted(
   () => ({
     mockPage: {
@@ -443,5 +448,48 @@ describe('Recently Added page query mode', () => {
     mockPage.url.search = '?q=beach';
 
     await expect.element(page.getByTestId('filter-panel-stub')).toHaveAttribute('data-baseline', 'not-loaded');
+  });
+});
+
+describe('Recently Added page — nothing matches the filters', () => {
+  const timelineStubGlobals = globalThis as typeof globalThis & { __timelineStubAssetCount?: number };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mockPage.url = new URL('https://gallery.test/recently-added?rating=5');
+    mockAssetMultiSelectManager.selectionActive = false;
+    mockRegisterSearchablePageFilters.mockReturnValue(vi.fn());
+    sdkMock.getFilterSuggestions.mockResolvedValue({
+      people: [],
+      countries: [],
+      cameraMakes: [],
+      tags: [],
+      ratings: [],
+      mediaTypes: [],
+      hasUnnamedPeople: false,
+      hasFavorites: false,
+      hasAssetsInAlbum: false,
+      hasAssetsNotInAlbum: false,
+    });
+    sdkMock.getSearchSuggestions.mockResolvedValue([]);
+    sdkMock.getTimeBuckets.mockResolvedValue([]);
+    timelineStubGlobals.__timelineStubAssetCount = 0;
+  });
+
+  afterEach(() => {
+    timelineStubGlobals.__timelineStubAssetCount = undefined;
+  });
+
+  it('shows the shared no-match screen, not the invitation to upload, and its button clears the filters', async () => {
+    await renderPage();
+
+    await expect.element(page.getByTestId('empty-state-message')).toMatchTextContent('No photos match your filters');
+    await expect
+      .element(page.getByTestId('empty-state-message'))
+      .toMatchTextContent('Clear the filters to see your photos again.');
+
+    await userEvent.click(page.getByTestId('empty-state-clear'));
+
+    await vi.waitFor(() => expect(goto).toHaveBeenLastCalledWith('/recently-added', expect.anything()));
   });
 });

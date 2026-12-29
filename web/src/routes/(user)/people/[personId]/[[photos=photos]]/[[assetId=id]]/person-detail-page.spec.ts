@@ -199,6 +199,11 @@ async function renderPage({
   });
 }
 
+// These pages expect the filter panel beside the photos, as on a computer: the test browser is phone-wide (414 px).
+beforeEach(async () => {
+  await page.viewport(1280, 900);
+});
+
 describe('Person detail page', () => {
   beforeAll(() => {
     // The `dev` locale renders keys; give it the two plural strings the header counts use.
@@ -492,6 +497,26 @@ describe('Person detail page', () => {
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"personIds":["person-1"]');
     await expect.element(page.getByTestId('active-filters-bar')).toBeInTheDocument();
     await expect.element(page.getByTestId('person-timeline-header')).toMatchTextContent('5 assets');
+  });
+
+  it('keeps the person above the message when the filters match nothing, and its button clears them', async () => {
+    timelineStub.assetCount = 0;
+    await renderPage();
+    await expect.element(page.getByTestId('empty-state-message')).not.toBeInTheDocument();
+
+    await userEvent.click(page.getByTestId('rating-star-4'));
+
+    const timeline = page.getByTestId('space-person-timeline').element();
+    await expect.element(page.getByTestId('empty-state-message')).toBeInTheDocument();
+    expect(page.getByTestId('empty-state-message').elements()).toHaveLength(1);
+    expect(timeline.closest('.hidden')).toBeNull();
+    expect(timeline.contains(page.getByTestId('empty-state-message').element())).toBe(true);
+    await expect.element(page.getByTestId('person-timeline-header')).toBeInTheDocument();
+
+    await userEvent.click(page.getByTestId('empty-state-clear'));
+
+    await expect.element(page.getByTestId('empty-state-message')).not.toBeInTheDocument();
+    await expect.element(page.getByTestId('timeline-options')).not.toMatchTextContent('"rating":4');
   });
 
   it('leaves no empty row above the person on a phone', async () => {
