@@ -1265,7 +1265,7 @@
   "cmdk_open_person_page": "Ouvrir la page de la personne",
   "cmdk_people_heading": "Personnes",
   "cmdk_photos_heading": "Photos",
-  "cmdk_placeholder": "Rechercher dans Gallery : essayez @ pour les personnes, # étiquettes, / albums, > pages",
+  "cmdk_placeholder": "Rechercher dans Gallery",
   "cmdk_places_heading": "Lieux",
   "cmdk_preview_item_count": "{count, plural, one {# élément} other {# éléments}}",
   "cmdk_preview_member_count": "{count, plural, one {# membre} other {# membres}}",

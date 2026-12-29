@@ -3,7 +3,7 @@
   import GlobalSearchAlbumSuggestions from '#lib/components/global-search/global-search-album-suggestions.svelte';
   import SearchModeControl from '#lib/components/global-search/search-mode-control.svelte';
   import { nextSearchMode } from '#lib/gallery/search/full-path-search.ts';
-  import { isApplePlatform as isApplePlatformFor, searchHotkeyLabel } from '#lib/gallery/search/search-hotkey.ts';
+  import { isApplePlatform as isApplePlatformFor } from '#lib/gallery/search/search-hotkey.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
   import type { GlobalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
@@ -47,7 +47,6 @@
   let { manager, variant = 'modal' }: Props = $props();
 
   const isApplePlatform = isApplePlatformFor();
-  const hotkeyLabel = searchHotkeyLabel();
   let modalInput = $state<HTMLInputElement | null>(null);
 
   // Two-way sync with manager.query: the user types into the Command.Input (writes to
@@ -717,13 +716,6 @@
           scoped={manager.scope !== 'all'}
           smartUnavailable={!manager.mlHealthy}
         />
-        {#if !mediaQueryManager.pointerCoarse}
-          <kbd
-            class="hidden h-8 shrink-0 items-center rounded-full bg-primary/15 px-3 text-[13px] font-medium text-primary sm:inline-flex dark:bg-white/15 dark:text-gray-100"
-          >
-            {hotkeyLabel}
-          </kbd>
-        {/if}
       </div>
 
       {#if showDropdownPanel}
