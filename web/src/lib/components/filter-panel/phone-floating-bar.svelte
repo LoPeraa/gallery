@@ -4,6 +4,7 @@
   import ScopedSearchButton from '#lib/components/search/scoped-search-button.svelte';
   import { globalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
   import { getSearchablePageState } from '#lib/utils/searchable-page-search.ts';
+  import { sidebarStore } from '#lib/stores/sidebar.svelte.ts';
   import { page } from '$app/state';
   import { usePhoneViewport } from '#lib/components/filter-panel/phone-viewport.svelte.ts';
   import TimelineGroupingControl from '#lib/components/timeline/TimelineGroupingControl.svelte';
@@ -32,7 +33,9 @@
   const hasPill = $derived(grouping !== undefined && onGroupingChange !== undefined);
 </script>
 
-{#if hasPill || filters || searchable}
+<!-- Never over the open side menu: it would hide the menu's lower entries. (Above 850 px the menu is
+     always "open", but this bar is already hidden there.) -->
+{#if !sidebarStore.isOpen && (hasPill || filters || searchable)}
   <div
     class="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-20 flex justify-center px-4 md:hidden"
     data-testid="timeline-mobile-grouping-control-shell"
@@ -49,7 +52,7 @@
       {/if}
       {#if searchable}
         <!-- The page's magnifier, right of the pill: it opens the one search window. -->
-        <div class="pointer-events-auto rounded-full shadow-lg"><ScopedSearchButton onclick={() => globalSearchManager.open()} /></div>
+        <div class="pointer-events-auto"><ScopedSearchButton floating onclick={() => globalSearchManager.open()} /></div>
       {/if}
     </div>
   </div>
