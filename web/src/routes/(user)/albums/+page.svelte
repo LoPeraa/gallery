@@ -31,7 +31,7 @@
 
 <UserPageLayout title={data.meta.title} {@attach scrollMemory({ routeStartsWith: Route.albums() })}>
   {#snippet buttons()}
-    <div class="flex place-items-center gap-2">
+    <div class="flex min-w-0 place-items-center gap-2">
       <AlbumsControls {albumGroups} bind:searchQuery />
     </div>
   {/snippet}
