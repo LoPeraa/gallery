@@ -742,7 +742,7 @@
       {#if showDropdownPanel}
         <div
           data-cmdk-dropdown-panel
-          class="absolute inset-s-0 top-full z-50 mt-2 w-full overflow-hidden rounded-3xl border border-gray-200/90 bg-light shadow-[0_18px_48px_rgba(15,23,42,0.18)] dark:border-white/10 dark:bg-subtle"
+          class="absolute inset-s-0 top-full z-50 mt-2 w-full overflow-hidden rounded-[16px] border border-gray-200/90 bg-light shadow-[0_18px_48px_rgba(15,23,42,0.18)] dark:border-white/10 dark:bg-subtle"
         >
           {#if showProgressStripe}
             <div
