@@ -1295,6 +1295,7 @@
   "cmdk_show_shortcuts": "Keyboard shortcuts",
   "cmdk_slow_results": "Search is slow, results may be incomplete",
   "cmdk_smart_unavailable": "Smart search is unavailable",
+  "cmdk_space_scope_placeholder": "Search this space",
   "cmdk_tag_cache_too_large": "Too many tags to search in the browser. Use the Tags page",
   "cmdk_tags_heading": "Tags",
   "cmdk_toast_album_unavailable": "Album no longer available",

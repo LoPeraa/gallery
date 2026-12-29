@@ -22,13 +22,15 @@
     if (!facets) {
       return [];
     }
+    // Inside a space, people are that space's own, under their own ids.
+    const spaceId = manager.albumScope?.kind === 'space' ? manager.albumScope.id : undefined;
     const people: Row[] = facets.people.map((person) => {
-      const id = getPhotosPersonFilterId(person);
+      const id = spaceId ? person.id : getPhotosPersonFilterId(person);
       return {
         value: `album-person:${id}`,
         label: person.name,
         kind: 'person',
-        image: getPhotosPersonFilterThumbnailUrl(person),
+        image: getPhotosPersonFilterThumbnailUrl(person, spaceId),
         apply: () =>
           add((f) => ({ personIds: [...new Set([...f.personIds, id])] }), { personNames: new Map([[id, person.name]]) }),
       };

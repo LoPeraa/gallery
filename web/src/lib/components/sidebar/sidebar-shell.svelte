@@ -90,7 +90,7 @@
   data-layout={layout}
   data-expanded={String(isExpanded)}
   inert={isHidden}
-  class="relative z-10 h-full"
+  class="relative h-full {isOverlay && sidebarStore.isOpen ? 'z-30' : 'z-10'}"
   onpointerenter={() => isRail && (sidebarModeStore.pointerInside = true)}
   onpointerleave={() => {
     if (!isRail) {
@@ -131,6 +131,16 @@
     a 5rem column of icons is then pure clutter. It returns with the width, on hover and in the
     expanded/overlay layouts, where the pointer is already inside and can work it.
   -->
+  {#if isOverlay && sidebarStore.isOpen}
+    <!-- Dims the page and the floating bottom bar, so nothing behind the menu can be touched. -->
+    <button
+      type="button"
+      tabindex="-1"
+      aria-hidden="true"
+      class="fixed inset-x-0 top-(--navbar-height) bottom-0 touch-none bg-black/50"
+      onclick={closeOverlay}
+    ></button>
+  {/if}
   <div
     data-testid="sidebar-panel"
     class="absolute inset-s-0 top-0 flex h-full flex-col gap-1 overflow-x-hidden overflow-y-auto bg-light pt-8 transition-[width] duration-200 motion-reduce:transition-none"

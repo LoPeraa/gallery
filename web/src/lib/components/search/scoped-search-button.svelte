@@ -24,8 +24,8 @@
 
   let { onclick, floating = false }: Props = $props();
 
-  // Only albums have no top search bar; anywhere else this button would be a second door to it.
-  const inAlbum = $derived(page.url.pathname.includes('/albums/'));
+  // Albums and spaces search inside themselves; on Photos this button would be a second door to the top bar.
+  const inAlbum = $derived(page.url.pathname.includes('/albums/') || page.url.pathname.startsWith('/spaces/'));
 </script>
 
 {#if inAlbum}

@@ -1295,6 +1295,7 @@
   "cmdk_show_shortcuts": "Raccourcis clavier",
   "cmdk_slow_results": "La recherche est lente — les résultats peuvent être incomplets",
   "cmdk_smart_unavailable": "La recherche intelligente est indisponible",
+  "cmdk_space_scope_placeholder": "Rechercher dans cet espace",
   "cmdk_tag_cache_too_large": "Trop d'étiquettes à rechercher dans le navigateur — utilisez la page Étiquettes",
   "cmdk_tags_heading": "Étiquettes",
   "cmdk_toast_album_unavailable": "Album indisponible",

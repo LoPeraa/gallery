@@ -24,6 +24,7 @@
   import { page } from '$app/state';
   import GlobalSearchCommandsSection from './global-search-commands-section.svelte';
   import GlobalSearchNavigationSections from './global-search-navigation-sections.svelte';
+  import { usePhoneViewport } from '#lib/components/filter-panel/phone-viewport.svelte.ts';
   import GlobalSearchAlbumPreview from './global-search-album-preview.svelte';
   import GlobalSearchPreview from './global-search-preview.svelte';
   import GlobalSearchSection from './global-search-section.svelte';
@@ -311,6 +312,13 @@
     const items = status.items.filter((i) => (i as NavigationItem).id !== top.id);
     return { status: 'ok' as const, items, total: items.length };
   });
+  const phone = usePhoneViewport();
+  const scopePlaceholder = $derived(
+    manager.albumScope
+      ? $t(manager.albumScope.kind === 'space' ? 'cmdk_space_scope_placeholder' : 'cmdk_album_scope_placeholder')
+      : undefined,
+  );
+
   // The preview pane can be hidden; the choice is remembered on this device.
   let previewOpen = $state(localStorage.getItem('cmdk-preview') !== '0');
   const togglePreview = () => {
@@ -679,11 +687,11 @@
         >
           <Icon icon={mdiMagnify} size="1.05em" aria-hidden />
         </span>
-        {@render albumChip()}
+        {#if manager.presentation === 'dropdown'}{@render albumChip()}{/if}
         <Command.Input
           bind:value={inputValue}
           aria-label={$t('cmdk_placeholder')}
-          placeholder={manager.albumScope ? $t('cmdk_album_scope_placeholder') : $t('cmdk_placeholder')}
+          placeholder={(manager.presentation === 'dropdown' && scopePlaceholder) || $t('cmdk_placeholder')}
           maxlength={256}
           onfocus={openDropdown}
           onpointerdown={openModalOnTouch}
@@ -1064,20 +1072,14 @@
         class="flex h-full min-h-0 flex-col [&_[data-command-group-heading]]:text-sm [&_[data-command-group-heading]]:tracking-normal [&_[data-command-group-heading]]:text-gray-900 [&_[data-command-group-heading]]:normal-case dark:[&_[data-command-group-heading]]:text-gray-100 [&_[data-command-item]>div]:rounded-full"
       >
         <div class="flex items-center gap-2 p-3 sm:p-4 sm:pb-2">
-          <div
-            class="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-gray-100 ps-3.5 pe-2 dark:bg-white/[0.06] {manager.albumScope
-              ? 'max-sm:[&_[data-testid=search-mode-chip-trigger]>span]:hidden'
-              : ''}"
-          >
-            <Icon icon={mdiMagnify} size="20" class="shrink-0 text-gray-500 {manager.albumScope ? 'max-sm:hidden' : ''}" />
-            {@render albumChip()}
+          <div class="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-gray-100 ps-3.5 pe-2 dark:bg-white/[0.06]">
+            <Icon icon={mdiMagnify} size="20" class="shrink-0 text-gray-500" />
+            {#if !phone.current}{@render albumChip()}{/if}
           <Command.Input
             bind:ref={modalInput}
             bind:value={inputValue}
             autofocus
-            placeholder={manager.albumScope
-                ? $t(mediaQueryManager.pointerCoarse ? 'search' : 'cmdk_album_scope_placeholder')
-                : $t('cmdk_placeholder')}
+            placeholder={scopePlaceholder ?? $t('cmdk_placeholder')}
             maxlength={256}
             oninput={(event) => {
               inputEditRevision++;
@@ -1094,13 +1096,7 @@
             }}
             class="min-w-0 flex-1 bg-transparent text-sm focus:outline-none"
           />
-            <SearchModeControl
-              variant="chip"
-              mode={manager.mode}
-              onSelect={(next) => manager.setMode(next)}
-              scoped={manager.scope !== 'all'}
-              smartUnavailable={!manager.mlHealthy}
-            />
+            {#if !phone.current}{@render modeChip()}{/if}
           </div>
           {#if mediaQueryManager.minLg}
             <IconButton
@@ -1125,6 +1121,13 @@
             aria-label={inputValue === '' ? $t('close') : $t('clear')}
           />
         </div>
+        {#if phone.current}
+          <!-- A phone has no room for these in the field: they sit under it, so typing keeps the whole width. -->
+          <div class="flex items-center gap-2 px-4 pb-1 [&_[role=menu]]:start-0 [&_[role=menu]]:end-auto">
+            {@render albumChip()}
+            {@render modeChip()}
+          </div>
+        {/if}
         <TypedSearchTokenRail tokens={manager.typedSearchDisplayTokens} />
         {#if showProgressStripe}
           <div
@@ -1510,6 +1513,16 @@
     </ModalBody>
   </Modal>
 {/if}
+
+{#snippet modeChip()}
+  <SearchModeControl
+    variant="chip"
+    mode={manager.mode}
+    onSelect={(next) => manager.setMode(next)}
+    scoped={manager.scope !== 'all'}
+    smartUnavailable={!manager.mlHealthy}
+  />
+{/snippet}
 
 {#snippet albumChip(margin = '')}
   {#if manager.albumScope}

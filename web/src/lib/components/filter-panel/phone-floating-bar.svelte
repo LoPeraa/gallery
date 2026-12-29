@@ -4,7 +4,6 @@
   import ScopedSearchButton from '#lib/components/search/scoped-search-button.svelte';
   import { globalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
   import { getSearchablePageState } from '#lib/utils/searchable-page-search.ts';
-  import { sidebarStore } from '#lib/stores/sidebar.svelte.ts';
   import { page } from '$app/state';
   import { usePhoneViewport } from '#lib/components/filter-panel/phone-viewport.svelte.ts';
   import TimelineGroupingControl from '#lib/components/timeline/TimelineGroupingControl.svelte';
@@ -29,13 +28,11 @@
   const phoneBar = getPhoneBar();
   const phone = usePhoneViewport();
   const filters = $derived(phone.current ? phoneBar?.filters : undefined);
-  const searchable = $derived(phone.current && getSearchablePageState(new URL(page.url.href)).isSearchable && page.url.pathname.includes('/albums/'));
+  const searchable = $derived(phone.current && getSearchablePageState(new URL(page.url.href)).isSearchable && /\/albums\/|^\/spaces\//.test(page.url.pathname));
   const hasPill = $derived(grouping !== undefined && onGroupingChange !== undefined);
 </script>
 
-<!-- Never over the open side menu: it would hide the menu's lower entries. (Above 850 px the menu is
-     always "open", but this bar is already hidden there.) -->
-{#if !sidebarStore.isOpen && (hasPill || filters || searchable)}
+{#if hasPill || filters || searchable}
   <div
     class="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-20 flex justify-center px-4 md:hidden"
     data-testid="timeline-mobile-grouping-control-shell"

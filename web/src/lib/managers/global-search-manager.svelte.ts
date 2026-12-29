@@ -362,8 +362,8 @@ export class GlobalSearchManager {
     commands: idle,
   });
   activeItemId = $state<string | null>(null);
-  /** Opened from an album: everything searched and suggested stays in it, until the person removes the chip. */
-  albumScope = $state<{ id: string; name: string } | null>(null);
+  /** Opened from an album or a space: everything searched and suggested stays in it, until the person removes the chip. */
+  albumScope = $state<{ id: string; name: string; kind: 'album' | 'space' } | null>(null);
   albumFacets = $state<{
     people: Awaited<ReturnType<typeof getFilterSuggestions>>['people'];
     tags: { id: string; value: string }[];
@@ -375,23 +375,34 @@ export class GlobalSearchManager {
 
   private loadAlbumScope() {
     const parts = getSearchablePageBasePath(page.url.pathname)?.split('/').filter(Boolean) ?? [];
-    const id = parts.includes('albums') ? parts[parts.indexOf('albums') + 1] : undefined;
+    const albumId = parts.includes('albums') ? parts[parts.indexOf('albums') + 1] : undefined;
+    const id = albumId ?? (parts[0] === 'spaces' ? parts[1] : undefined);
+    const kind = albumId ? 'album' : 'space';
     this.albumWidened = false;
     this.albumFacets = null;
-    this.albumScope = id ? { id, name: '' } : null;
+    this.albumScope = id ? { id, name: '', kind } : null;
     if (!id) {
       return;
     }
+    const scope = kind === 'album' ? { albumId: id } : { spaceId: id };
     void Promise.all([
-      getAlbumInfo({ id }),
-      getFilterSuggestions({ albumId: id }),
-      getSearchSuggestions({ $type: SearchSuggestionType.City, albumId: id }),
-    ]).then(([album, facets, cities]) => {
+      kind === 'album' ? getAlbumInfo({ id }).then((album) => album.albumName) : getSpace({ id }).then((space) => space.name),
+      getFilterSuggestions(scope),
+      getSearchSuggestions({ $type: SearchSuggestionType.City, ...scope }),
+    ]).then(([name, facets, cities]) => {
       if (this.albumScope?.id === id) {
-        this.albumScope = { id, name: album.albumName };
+        this.albumScope = { id, name, kind };
         this.albumFacets = { ...facets, cities: cities.filter((city): city is string => !!city) };
       }
     });
+  }
+
+  /** What a photo search sends to stay inside the scope. The server rejects withSharedSpaces with spaceId. */
+  private scopedSearchParams() {
+    if (this.albumScope?.kind === 'space') {
+      return { spaceId: this.albumScope.id };
+    }
+    return { withSharedSpaces: true, ...(this.albumScope && { albumIds: [this.albumScope.id] }) };
   }
 
   widenSearch() {
@@ -1571,7 +1582,7 @@ export class GlobalSearchManager {
       return;
     }
     const key = this.activeTypedSearchToken.key;
-    const supportsLiveSuggestions = !this.albumScope && ['person', 'tag', 'country', 'city'].includes(key);
+    const supportsLiveSuggestions = this.albumScope?.kind !== 'album' && ['person', 'tag', 'country', 'city'].includes(key);
     if (!supportsLiveSuggestions) {
       this.resetLiveTypedSearchSuggestions();
       return;
@@ -2980,7 +2991,7 @@ export class GlobalSearchManager {
             // for the whole PIN window (#869). Pin it so palette results never vary with the
             // PIN state; the locked folder has its own dedicated view.
             const response = await searchSmart(
-              { smartSearchDto: { query, size: 5, withSharedSpaces: true, visibility: AssetVisibility.Timeline, ...(this.albumScope && { albumIds: [this.albumScope.id] }) } },
+              { smartSearchDto: { query, size: 5, visibility: AssetVisibility.Timeline, ...this.scopedSearchParams() } },
               { signal },
             );
             const items = response.assets.items;
@@ -2997,8 +3008,7 @@ export class GlobalSearchManager {
           const metadataSearchDto: MetadataSearchDto = {
             size: 5,
             visibility: AssetVisibility.Timeline,
-            withSharedSpaces: true,
-            ...(this.albumScope && { albumIds: [this.albumScope.id] }),
+            ...this.scopedSearchParams(),
             ...(mode === 'metadata' && { originalFileName: query }),
             ...(mode === 'description' && { description: query }),
             ...(mode === 'ocr' && { ocr: query }),

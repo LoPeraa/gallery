@@ -21,8 +21,9 @@
       return;
     }
     if (kind === 'album-person') {
-      const person = facets.people.find((p) => getPhotosPersonFilterId(p) === id);
-      return person && { label: person.name, image: getPhotosPersonFilterThumbnailUrl(person), icon: undefined };
+      const spaceId = manager.albumScope?.kind === 'space' ? manager.albumScope.id : undefined;
+      const person = facets.people.find((p) => (spaceId ? p.id : getPhotosPersonFilterId(p)) === id);
+      return person && { label: person.name, image: getPhotosPersonFilterThumbnailUrl(person, spaceId), icon: undefined };
     }
     if (kind === 'album-tag') {
       return { label: facets.tags.find((tag) => tag.id === id)?.value ?? '', image: undefined, icon: mdiTag };
