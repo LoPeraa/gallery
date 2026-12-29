@@ -286,6 +286,17 @@
   const { AddAssets, Upload } = $derived(getAlbumAssetsActions($t, album, pickerMultiSelectManager.assets));
 </script>
 
+<!-- Also above the results of a text search: searching keeps the page as it is. -->
+{#snippet albumHeader()}
+  <section class="pt-2">
+    <AlbumTitle id={album.id} albumName={album.albumName} isEditor={isAlbumEditor} />
+    {#if album.assetCount > 0}
+      <AlbumSummary {album} />
+    {/if}
+    <AlbumDescription id={album.id} isEditor={isAlbumEditor} description={album.description} />
+  </section>
+{/snippet}
+
 <!-- Header shows the space (context/breadcrumb); the album name lives in the editable AlbumTitle in the
      timeline below, mirroring the regular album page (which has no page-header title). -->
 <AlbumStackEvents albumId={album.id} {timelineManager} />
@@ -377,7 +388,7 @@
         {/if}
       {/if}
 
-      <div class="flex flex-1 flex-col overflow-hidden pl-2">
+      <div class="flex flex-1 flex-col overflow-hidden pl-2 md:pl-6">
         {#if !assetMultiSelectManager.selectionActive}
           <div
             class="mb-2 shrink-0 items-center gap-2 bg-transparent py-2 pe-4 dark:bg-transparent {!phone.current &&
@@ -443,6 +454,7 @@
             isShared={album.shared}
             total={filtered.smartFacetTotal}
             onClear={filtered.clearSearchAndFilters}
+            header={albumHeader}
           />
         {:else}
           <!-- Never unmounted while empty (the message goes in its `empty` snippet): leaving unmounts the timeline,
@@ -464,13 +476,7 @@
                  album so it can be named). Album-editor-gated (owner or album editor), mirroring the regular
                  album page and the server's Permission.AlbumUpdate; a Space role alone does not grant it. Unlike that
                  page, the header + period control already sit above, so it needs almost no top padding. -->
-            <section class="pt-2">
-              <AlbumTitle id={album.id} albumName={album.albumName} isEditor={isAlbumEditor} />
-              {#if album.assetCount > 0}
-                <AlbumSummary {album} />
-              {/if}
-              <AlbumDescription id={album.id} isEditor={isAlbumEditor} description={album.description} />
-            </section>
+            {@render albumHeader()}
 
             {#snippet empty()}
               {#if showBrowseFilteredEmpty}

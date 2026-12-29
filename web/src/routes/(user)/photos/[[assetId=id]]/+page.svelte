@@ -81,8 +81,10 @@
   );
 </script>
 
+<!-- Photos searches from the top bar: a magnifier here would be a second door to the same place. -->
 <FilteredTimelinePage
   controller={filtered}
+  searchButton={false}
   searchResults={{ isShared: false }}
   reloadOnHiddenSpaceAdd
   hideNavbar={assetMultiSelectManager.selectionActive}

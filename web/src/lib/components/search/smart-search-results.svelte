@@ -4,6 +4,7 @@
   import { dedupeAppend } from '#lib/utils/search-dedup.ts';
   import { SEARCH_FILTER_DEBOUNCE_MS, buildSmartSearchParams } from '#lib/utils/space-search.ts';
   import { searchSmart, type AssetResponseDto } from '@immich/sdk';
+  import type { Snippet } from 'svelte';
 
   interface Props {
     searchQuery: string;
@@ -35,6 +36,8 @@
     reloadToken?: number;
     /** Clears the text and the filters, offered when nothing matches. */
     onClear?: () => void;
+    /** The page's own title block, kept above the results. */
+    header?: Snippet;
     /** Reports the results grid's scroll offset — see `SpaceSearchResults` (#1028). */
     onScroll?: (scrollTop: number) => void;
   }
@@ -49,6 +52,7 @@
     withSharedSpaces,
     language,
     onClear,
+    header,
     isShared,
     isLoading = $bindable(false),
     total,
@@ -205,6 +209,7 @@
   onLoadMore={handleLoadMore}
   onReload={handleReload}
   {onClear}
+  {header}
   {spaceId}
   {space}
   {isShared}
