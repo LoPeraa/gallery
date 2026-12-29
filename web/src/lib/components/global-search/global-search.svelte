@@ -1123,7 +1123,9 @@
         </div>
         {#if phone.current}
           <!-- A phone has no room for these in the field: they sit under it, so typing keeps the whole width. -->
-          <div class="flex items-center gap-2 px-4 pb-1 [&_[role=menu]]:start-0 [&_[role=menu]]:end-auto">
+          <div
+            class="flex items-center gap-2 px-4 pb-1 [&_[data-testid=search-mode-chip-trigger]]:border-gray-200 [&_[data-testid=search-mode-chip-trigger]]:bg-gray-200 [&_[data-testid=search-mode-chip-trigger]]:text-gray-800 dark:[&_[data-testid=search-mode-chip-trigger]]:border-white/15 dark:[&_[data-testid=search-mode-chip-trigger]]:bg-white/15 dark:[&_[data-testid=search-mode-chip-trigger]]:text-gray-100 [&_[role=menu]]:start-0 [&_[role=menu]]:end-auto"
+          >
             {@render albumChip()}
             {@render modeChip()}
           </div>
@@ -1528,7 +1530,7 @@
   {#if manager.albumScope}
     <span
       data-testid="album-scope-chip"
-      class="{margin} inline-flex max-w-[50%] shrink-0 items-center gap-1 rounded-full bg-primary h-8 ps-3.5 pe-1.5 text-[13px] font-medium text-white dark:text-black"
+      class="{margin} inline-flex max-w-[50%] shrink-0 items-center gap-1 rounded-full bg-primary h-8 ps-3 pe-2 text-[13px] font-medium text-white dark:text-black"
     >
       <span class="truncate">{manager.albumScope.name || '…'}</span>
       <button
@@ -1542,7 +1544,7 @@
           manager.widenSearch();
         }}
       >
-        <Icon icon={mdiClose} size="14" />
+        <Icon icon={mdiClose} size="13" />
       </button>
     </span>
   {/if}
