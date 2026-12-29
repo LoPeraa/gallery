@@ -133,7 +133,7 @@
       data-scoped={scoped}
       onclick={() => (open = !open)}
       onkeydown={onMenuKeydown}
-      class="flex h-8 items-center gap-1.5 rounded-full bg-gray-200 px-3 text-[13px] font-medium text-gray-800 transition-colors duration-150 hover:text-primary dark:bg-white/15 dark:text-gray-100 dark:hover:text-primary {scoped
+      class="flex h-8 items-center gap-1.5 rounded-full bg-primary/15 px-3 text-[13px] font-medium text-primary transition-colors duration-150 hover:text-primary dark:bg-white/15 dark:text-gray-100 dark:hover:text-primary {scoped
         ? 'opacity-50'
         : ''}"
     >

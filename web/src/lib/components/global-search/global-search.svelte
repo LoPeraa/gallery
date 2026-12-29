@@ -719,7 +719,7 @@
         />
         {#if !mediaQueryManager.pointerCoarse}
           <kbd
-            class="hidden h-8 shrink-0 items-center rounded-full bg-gray-200 px-3 text-[13px] font-medium text-gray-800 sm:inline-flex dark:bg-white/15 dark:text-gray-100"
+            class="hidden h-8 shrink-0 items-center rounded-full bg-primary/15 px-3 text-[13px] font-medium text-primary sm:inline-flex dark:bg-white/15 dark:text-gray-100"
           >
             {hotkeyLabel}
           </kbd>
