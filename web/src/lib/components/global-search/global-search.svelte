@@ -677,7 +677,7 @@
         <Command.Input
           bind:value={inputValue}
           aria-label={$t('cmdk_placeholder')}
-          placeholder={manager.albumScope ? 'Search this album' : $t('cmdk_placeholder')}
+          placeholder={manager.albumScope ? $t('cmdk_album_scope_placeholder') : $t('cmdk_placeholder')}
           maxlength={256}
           onfocus={openDropdown}
           onpointerdown={openModalOnTouch}
@@ -1063,7 +1063,7 @@
             bind:ref={modalInput}
             bind:value={inputValue}
             autofocus
-            placeholder={manager.albumScope ? 'Search this album' : $t('cmdk_placeholder')}
+            placeholder={manager.albumScope ? $t('cmdk_album_scope_placeholder') : $t('cmdk_placeholder')}
             maxlength={256}
             oninput={(event) => {
               inputEditRevision++;
@@ -1485,15 +1485,20 @@
 
 {#snippet albumChip(margin = '')}
   {#if manager.albumScope}
+    <!-- Same look as the typed filter tokens of this window (typed-search-token-rail). -->
     <span
       data-testid="album-scope-chip"
-      class="{margin} inline-flex max-w-[50%] shrink-0 items-center gap-1 rounded-full bg-primary py-1 ps-3 pe-1 text-xs font-medium text-white dark:text-black"
+      class="{margin} inline-flex min-h-7 max-w-[50%] shrink-0 items-stretch overflow-hidden rounded-full border border-gray-200 bg-white/80 text-xs leading-none text-gray-800 shadow-sm ring-1 shadow-black/5 ring-white/10 dark:border-gray-600/70 dark:bg-white/[0.07] dark:text-gray-100"
     >
-      <span class="truncate">In: {manager.albumScope.name || '…'}</span>
+      <span class="hidden items-center bg-gray-100/90 px-2 py-1.5 sm:flex font-semibold tracking-[0.08em] text-gray-600 uppercase dark:bg-white/[0.08] dark:text-gray-300">
+        {$t('album')}
+      </span>
+      <span class="flex min-w-0 items-center ps-2.5 py-1.5"><span class="truncate">{manager.albumScope.name || '…'}</span></span>
       <button
         type="button"
-        class="flex size-5 items-center justify-center rounded-full hover:bg-white/20"
-        aria-label="Search the whole library"
+        class="flex items-center ps-1.5 pe-2 text-gray-500 hover:text-primary dark:text-gray-400"
+        aria-label={$t('cmdk_album_scope_remove')}
+        title={$t('cmdk_album_scope_remove')}
         onpointerdown={(event) => event.preventDefault()}
         onclick={(event) => {
           event.stopPropagation();

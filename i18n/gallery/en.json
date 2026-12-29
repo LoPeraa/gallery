@@ -1154,6 +1154,8 @@
   "clear_file_cache_confirmation": "Remove the copies of photos and videos made for sharing? Nothing on the server or in your photo library changes.",
   "clear_image_cache_confirmation": "Remove the thumbnails and previews kept on this device? They are downloaded again when needed.",
   "client_cert_title_ios": "Client certificate",
+  "cmdk_album_scope_placeholder": "Search this album",
+  "cmdk_album_scope_remove": "Search the whole library",
   "cmdk_announce_scoped_collections": "Scoped to albums and spaces.",
   "cmdk_announce_scoped_nav": "Scoped to pages.",
   "cmdk_announce_scoped_people": "Scoped to people.",

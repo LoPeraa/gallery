@@ -727,7 +727,7 @@ export class GlobalSearchManager {
   */
   private runNavigationProvider(payload: string, scope: Scope): ProviderStatus<NavigationItem> {
     const { navigation } = this.filterNavAndCommands(payload, scope);
-    if (navigation.length === 0) {
+    if (this.albumScope || navigation.length === 0) {
       return { status: 'empty' };
     }
     // Bare `>` returns the full filtered catalog unsliced — the design treats the
@@ -753,7 +753,7 @@ export class GlobalSearchManager {
   ): ProviderStatus<CommandItem> {
     const { commands } = this.filterNavAndCommands(payload, scope);
     const filtered = promotedCommandId === null ? commands : commands.filter((c) => c.id !== promotedCommandId);
-    if (filtered.length === 0) {
+    if (this.albumScope || filtered.length === 0) {
       return { status: 'empty' };
     }
     // Bare `>` returns the full filtered catalog unsliced — mirrors navigation's
@@ -1185,6 +1185,9 @@ export class GlobalSearchManager {
     this.cancelConfirm();
     this.isOpen = false;
     this.presentation = 'modal';
+    // The album belongs to this opening only: the top bar must not keep it after we leave.
+    this.albumScope = null;
+    this.albumFacets = null;
     this.keepOpenOnNextNavigate = false;
     this.closeController.abort();
     if (this.debounceTimer !== null) {
@@ -1568,7 +1571,7 @@ export class GlobalSearchManager {
       return;
     }
     const key = this.activeTypedSearchToken.key;
-    const supportsLiveSuggestions = ['person', 'tag', 'country', 'city'].includes(key);
+    const supportsLiveSuggestions = !this.albumScope && ['person', 'tag', 'country', 'city'].includes(key);
     if (!supportsLiveSuggestions) {
       this.resetLiveTypedSearchSuggestions();
       return;
