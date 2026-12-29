@@ -41,7 +41,7 @@
     </div>
   {/snippet}
 
-  <div class="2xl:hidden">
+  <div class="2xl:hidden md:ps-3">
     <div class="h-14 w-fit py-2 dark:text-immich-dark-fg">
       <GroupTab
         label={$t('show_albums')}
