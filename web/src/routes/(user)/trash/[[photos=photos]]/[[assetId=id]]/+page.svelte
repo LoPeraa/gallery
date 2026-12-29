@@ -45,7 +45,7 @@
     hideNavbar={assetMultiSelectManager.selectionActive}
     actions={assetMultiSelectManager.selectionActive ? [] : [Empty, RestoreAll]}
     title={data.meta.title}
-    scrollbar={false}
+    scrollbar={false} gutter
   >
     <TimelineRouteGroupingBar {...timelineGrouping.barProps} />
     <Timeline

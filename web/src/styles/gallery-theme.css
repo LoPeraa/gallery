@@ -232,6 +232,13 @@ main > div:has([data-testid='page-header-title-row']) {
   padding-inline: 1.25rem;
 }
 
+/* On a phone the title starts where the photos do. */
+@media (max-width: 767px) {
+  main > div:has([data-testid='page-header-title-row']) {
+    padding-inline-start: 0.5rem;
+  }
+}
+
 /* Search bar (navbar global-search trigger): a touch taller, a larger magnifier
  * with no icon-button background. Keyed on the stable cmdk-input-trigger testid;
  * the magnifier is the trigger's leading <span>. */

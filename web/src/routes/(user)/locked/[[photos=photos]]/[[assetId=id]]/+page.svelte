@@ -51,7 +51,7 @@
   title={data.meta.title}
   actions={[LockSession]}
   hideNavbar={assetMultiSelectManager.selectionActive}
-  scrollbar={false}
+  scrollbar={false} gutter
 >
   <TimelineRouteGroupingBar {...timelineGrouping.barProps} />
   <Timeline
