@@ -719,7 +719,7 @@
         />
         {#if !mediaQueryManager.pointerCoarse}
           <kbd
-            class="hidden h-8 shrink-0 items-center rounded-full border border-gray-300 bg-white px-3 text-[13px] font-medium text-gray-600 sm:inline-flex dark:border-immich-dark-gray dark:bg-immich-dark-bg dark:text-gray-300"
+            class="hidden h-8 shrink-0 items-center rounded-full bg-gray-200 px-3 text-[13px] font-medium text-gray-800 sm:inline-flex dark:bg-white/15 dark:text-gray-100"
           >
             {hotkeyLabel}
           </kbd>
@@ -1123,9 +1123,7 @@
         </div>
         {#if phone.current}
           <!-- A phone has no room for these in the field: they sit under it, so typing keeps the whole width. -->
-          <div
-            class="flex items-center gap-2 px-4 pb-1 [&_[data-testid=search-mode-chip-trigger]]:border-gray-200 [&_[data-testid=search-mode-chip-trigger]]:bg-gray-200 [&_[data-testid=search-mode-chip-trigger]]:text-gray-800 dark:[&_[data-testid=search-mode-chip-trigger]]:border-white/15 dark:[&_[data-testid=search-mode-chip-trigger]]:bg-white/15 dark:[&_[data-testid=search-mode-chip-trigger]]:text-gray-100 [&_[role=menu]]:start-0 [&_[role=menu]]:end-auto"
-          >
+          <div class="flex items-center gap-2 px-4 pb-1 [&_[role=menu]]:start-0 [&_[role=menu]]:end-auto">
             {@render albumChip()}
             {@render modeChip()}
           </div>
