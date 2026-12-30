@@ -2,11 +2,15 @@
   import FilterToggleButton from '#lib/components/filter-panel/filter-toggle-button.svelte';
   import { getPhoneBar } from '#lib/components/filter-panel/phone-bar.svelte.ts';
   import { usePhoneViewport } from '#lib/components/filter-panel/phone-viewport.svelte.ts';
+  import ScopedSearchButton from '#lib/components/search/scoped-search-button.svelte';
   import TimelineGroupingControl from '#lib/components/timeline/TimelineGroupingControl.svelte';
   import OverviewSizeControl from '#lib/gallery/timeline/overview/OverviewSizeControl.svelte';
+  import { globalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
   import type { TimelineGrouping } from '#lib/managers/timeline-manager/types.ts';
   import { sidebarModeStore } from '#lib/stores/sidebar-mode.svelte.ts';
   import { sidebarStore } from '#lib/stores/sidebar.svelte.ts';
+  import { getSearchablePageState } from '#lib/utils/searchable-page-search.ts';
+  import { page } from '$app/state';
 
   /**
   The floating bar at the bottom of a phone, the same on every page that has one. Years / Months / All in the
@@ -26,12 +30,18 @@
   const phoneBar = getPhoneBar();
   const phone = usePhoneViewport();
   const filters = $derived(phone.current ? phoneBar?.filters : undefined);
+  // Albums and spaces search inside themselves. Photos has the top bar already.
+  const searchable = $derived(
+    phone.current &&
+      /\/albums\/|^\/spaces\//.test(page.url.pathname) &&
+      getSearchablePageState(new URL(page.url.href)).isSearchable,
+  );
   const hasPill = $derived(grouping !== undefined && onGroupingChange !== undefined);
   // The open side menu lies over the bar: what still shows beside it takes no tap, the tap only closes the menu.
   const behindMenu = $derived(sidebarModeStore.layout === 'overlay' && sidebarStore.isOpen);
 </script>
 
-{#if hasPill || filters}
+{#if hasPill || filters || searchable}
   <div
     class="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-9 flex justify-center px-4 md:hidden"
     data-testid="timeline-mobile-grouping-control-shell"
@@ -49,6 +59,12 @@
           {#if sizeControl && !phone.current}
             <div class="pointer-events-auto"><OverviewSizeControl variant="floating" {grouping} /></div>
           {/if}
+        {/if}
+        {#if searchable}
+          <!-- The page's magnifier, right of the pill: it opens the one search window. -->
+          <div class="pointer-events-auto">
+            <ScopedSearchButton floating onclick={() => globalSearchManager.open()} />
+          </div>
         {/if}
       </div>
     </div>

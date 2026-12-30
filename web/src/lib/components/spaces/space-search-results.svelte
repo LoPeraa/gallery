@@ -16,7 +16,7 @@
   import { lazyComponent } from '#lib/utils/lazy-component.svelte.ts';
   import { navigate } from '#lib/utils/navigation.ts';
   import { getAssetInfo, type AssetResponseDto } from '@immich/sdk';
-  import { onDestroy, tick } from 'svelte';
+  import { onDestroy, tick, type Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
@@ -37,6 +37,8 @@
     onReload?: () => void;
     /** Clears the text and the filters, offered when nothing matches. */
     onClear?: () => void;
+    /** The page's own title block, kept above the results. */
+    header?: Snippet;
     /**
     Reports the scroll offset of the results grid. This section is the only scrolling element on
     the surface, so a host that shrinks its chrome as the reader scrolls — the space shell
@@ -58,6 +60,7 @@
     total,
     onReload,
     onClear,
+    header,
     onScroll,
   }: Props = $props();
   setViewerSpace(() => ({ spaceId, space }));
@@ -190,6 +193,7 @@
   data-testid="search-results-scroller"
   onscroll={() => onScroll?.(scrollContainer?.scrollTop ?? 0)}
 >
+  {@render header?.()}
   {#if isLoading && results.length === 0}
     <div class="flex justify-center py-8" data-testid="search-loading">
       <LoadingSpinner />
