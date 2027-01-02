@@ -28,6 +28,8 @@ type SmartSearchParamsArgs = {
   dropped by a hand-edited `?album=` in the URL.
   */
   albumIds?: string[];
+  /** The person whose page is searched, unioned with the panel's people like `albumIds`. */
+  scopePersonIds?: string[];
 };
 
 /**
@@ -79,6 +81,7 @@ export const QUERY_MODE_FILTER_HANDLING = {
 
 export function buildSmartSearchParams(args: SmartSearchParamsArgs): SmartSearchDto {
   const { query, queryAssetId, filters, spaceId, withSharedSpaces, language, albumIds: scopeAlbumIds } = args;
+  const personIds = [...new Set([...(args.scopePersonIds ?? []), ...filters.personIds])];
   const params: SmartSearchDto = !query && queryAssetId ? { queryAssetId } : { query };
   if (language) {
     params.language = language;
@@ -86,12 +89,12 @@ export function buildSmartSearchParams(args: SmartSearchParamsArgs): SmartSearch
 
   if (spaceId) {
     params.spaceId = spaceId;
-    if (filters.personIds.length > 0) {
-      params.spacePersonIds = filters.personIds;
+    if (personIds.length > 0) {
+      params.spacePersonIds = personIds;
     }
   } else {
-    if (filters.personIds.length > 0) {
-      params.personIds = filters.personIds;
+    if (personIds.length > 0) {
+      params.personIds = personIds;
     }
     if (withSharedSpaces) {
       params.withSharedSpaces = true;

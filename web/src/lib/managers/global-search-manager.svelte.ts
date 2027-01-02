@@ -208,7 +208,8 @@ function getCurrentSpaceTimelineId(pathname: string): string | undefined {
     return undefined;
   }
   const parts = base.split('/').filter(Boolean);
-  if (parts.length > 3) {
+  // A space person's page is the space timeline narrowed to them: same bare space person ids.
+  if (parts.length > 3 && parts[2] !== 'people') {
     return undefined;
   }
   return parts[1];

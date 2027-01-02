@@ -152,3 +152,27 @@ describe('space person timeline', () => {
     expect(controller.timelineQuery).not.toHaveProperty('spacePersonId');
   });
 });
+
+describe("search on a person's page", () => {
+  it('stays on the page and searches that person only', () => {
+    mockPage.reset('https://gallery.test/people/person-1?q=beach');
+    const controller = createPerson();
+
+    expect(controller.showSearchResults).toBe(true);
+    expect(controller.config.scope()).toEqual({ withSharedSpaces: true, scopePersonIds: ['person:person-1'] });
+    expect(controller.config.collectTerms!(controller.filters, 'beach')).toMatchObject({ query: 'beach' });
+  });
+
+  it('does the same inside a space', () => {
+    mockPage.reset('https://gallery.test/spaces/space-1/people/person-1?q=beach');
+    const controller = createSpacePerson();
+
+    expect(controller.showSearchResults).toBe(true);
+    expect(controller.config.scope()).toEqual({ spaceId: 'space-1', scopePersonIds: ['person-1'] });
+    expect(controller.config.collectTerms!(controller.filters, 'beach')).toMatchObject({
+      spaceId: 'space-1',
+      spacePersonIds: ['person-1'],
+      query: 'beach',
+    });
+  });
+});

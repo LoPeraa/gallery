@@ -17,6 +17,8 @@
     to the album it is showing. Unioned with any `filters.albumId`; see `buildSmartSearchParams`.
     */
     albumIds?: string[];
+    /** The person whose page is searched. */
+    scopePersonIds?: string[];
     /** Shared-space surface + the caller's write capability on it — see `Timeline` (#889). */
     space?: { id: string; canWrite: boolean };
     withSharedSpaces?: boolean;
@@ -48,6 +50,7 @@
     filters,
     spaceId,
     albumIds,
+    scopePersonIds,
     space,
     withSharedSpaces,
     language,
@@ -71,6 +74,9 @@
   at all is what registers the dependency.)
   */
   const albumScopeKey = $derived(albumIds?.join(',') ?? '');
+
+  // By value, like `albumScopeKey`.
+  const personScopeKey = $derived(scopePersonIds?.join(',') ?? '');
 
   let hasMoreResults = $state(false);
   let searchPage = $state(1);
@@ -98,7 +104,16 @@
     try {
       const { assets } = await searchSmart({
         smartSearchDto: {
-          ...buildSmartSearchParams({ query, queryAssetId, filters, spaceId, albumIds, withSharedSpaces, language }),
+          ...buildSmartSearchParams({
+            query,
+            queryAssetId,
+            filters,
+            spaceId,
+            albumIds,
+            scopePersonIds,
+            withSharedSpaces,
+            language,
+          }),
           page,
           size: 100,
         },
@@ -150,6 +165,7 @@
       // the scope, so it has to re-search like any other narrowing change. Tracked by CONTENT via
       // `albumScopeKey` — see its doc comment for why the array itself must not be read here.
       albumScopeKey,
+      personScopeKey,
       filters.personIds,
       filters.city,
       filters.country,

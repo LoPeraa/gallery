@@ -70,6 +70,15 @@ export const buildFullPathSearchTerms = (
       delete terms.personIds;
     }
   }
+  // A person's page: the search stays on that person.
+  const personId = parts[0] === 'people' ? parts[1] : undefined;
+  const spacePersonId = parts[0] === 'spaces' && parts[2] === 'people' ? parts[3] : undefined;
+  if (personId) {
+    terms.personIds = [...new Set([personId, ...(terms.personIds ?? [])])];
+  }
+  if (spacePersonId) {
+    terms.spacePersonIds = [...new Set([spacePersonId, ...(terms.spacePersonIds ?? [])])];
+  }
   return terms;
 };
 

@@ -336,3 +336,15 @@ describe('album detail pages', () => {
     expect(url).toContain('rating=5');
   });
 });
+
+describe("a person's page", () => {
+  it.each([
+    ['/people/p1', '/people/p1'],
+    ['/people/p1/photos/asset-1', '/people/p1/photos'],
+    ['/spaces/s1/people/p1', '/spaces/s1/people/p1'],
+    ['/people', null],
+    ['/spaces/s1/people', null],
+  ])('searches %s on %s', (pathname, basePath) => {
+    expect(getSearchablePageBasePath(pathname)).toBe(basePath);
+  });
+});

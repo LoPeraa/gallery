@@ -342,7 +342,7 @@
 
   const handleRemoveAssets = async (assetIds: string[]) => {
     const removedAssetCount = new Set(assetIds).size;
-    timelineManager.removeAssets(assetIds);
+    filtered.onAssetDelete(assetIds);
     setPerson({ ...person, assetCount: Math.max(0, person.assetCount - removedAssetCount) });
     setStatistics({ ...statistics, assets: Math.max(0, statistics.assets - removedAssetCount) });
     await invalidateAll();
@@ -352,8 +352,7 @@
   // folder takes them out of this (non-locked) timeline view. It isn't a space-membership
   // change, so it doesn't touch the person's/space's asset count.
   const handleSetVisibility = (assetIds: string[]) => {
-    timelineManager.removeAssets(assetIds);
-    assetMultiSelectManager.clear();
+    filtered.onSetVisibility(assetIds);
   };
 
   // DeleteAssets already performed the server-side trash before calling this. The space
@@ -364,7 +363,7 @@
   // server (rather than guessing a local decrement, since it isn't clear the server excludes
   // trashed assets from these counts).
   const handleAssetDelete = (assetIds: string[]) => {
-    timelineManager.removeAssets(assetIds);
+    filtered.onAssetDelete(assetIds);
     void invalidateAll();
   };
 
@@ -372,7 +371,7 @@
   // restore, so re-add the assets to the local view directly; no count refresh is needed since
   // undoing a delete doesn't change space membership either.
   const handleUndoAssetDelete = (assets: TimelineAsset[]) => {
-    timelineManager.upsertAssets(assets);
+    filtered.onUndoDelete(assets);
   };
 
   let isFixingMatch = $state(false);
@@ -384,7 +383,7 @@
 
   // Photos that did not move stay selected, so they can be tried again.
   const handleFacesMoved = (assetIds: string[]) => {
-    timelineManager.removeAssets(assetIds);
+    filtered.onAssetDelete(assetIds);
     for (const assetId of assetIds) {
       assetMultiSelectManager.removeAssetFromMultiselectGroup(assetId);
     }
@@ -633,6 +632,158 @@
   });
 </script>
 
+<!-- Above the timeline, and above the results of a text search. -->
+{#snippet personHeader()}
+  <div
+    class="relative p-4 pt-12 group-has-[[data-testid=filter-toolbar-root].flex]/person:max-md:pt-4 sm:px-6"
+    {@attach clickOutside({
+      onOutclick: () => void saveName(),
+      onEscape: cancelEditingName,
+    })}
+    {@attach listNavigation(suggestionContainer)}
+  >
+    <div class="flex flex-wrap items-center gap-4" data-testid="person-timeline-header">
+      <section class="flex w-fit place-items-center border-black" data-testid="person-timeline-identity">
+        {#if isEditor}
+          <button
+            type="button"
+            class="relative flex items-center justify-center text-start"
+            aria-label={$t('edit_name')}
+            onclick={startEditingName}
+          >
+            <ImageThumbnail
+              circle
+              shadow
+              url={thumbnailUrl}
+              altText={person.name}
+              widthStyle="3.375rem"
+              heightStyle="3.375rem"
+            />
+          </button>
+        {:else}
+          <div class="relative flex items-center justify-center">
+            <ImageThumbnail
+              circle
+              shadow
+              url={thumbnailUrl}
+              altText={person.name}
+              widthStyle="3.375rem"
+              heightStyle="3.375rem"
+            />
+          </div>
+        {/if}
+        <div class="flex flex-col justify-center px-4 text-start text-primary">
+          {#if isEditingName}
+            <input
+              bind:this={nameInput}
+              bind:value={editedName}
+              class="w-40 rounded-lg bg-gray-100 px-2 py-1 font-medium text-primary outline-hidden focus:ring-2 focus:ring-immich-primary sm:w-72 dark:bg-immich-dark-gray dark:focus:ring-immich-dark-primary"
+              placeholder={$t('add_a_name')}
+              aria-label={$t('edit_name')}
+              oninput={() => void searchSpacePeople()}
+              onkeydown={(event) => {
+                if (event.key === 'Enter') {
+                  void saveName();
+                } else if (event.key === 'Escape') {
+                  cancelEditingName();
+                }
+              }}
+            />
+          {:else if isEditor}
+            <button
+              type="button"
+              class="w-40 truncate text-start font-medium"
+              aria-label={$t('edit_name')}
+              onclick={startEditingName}
+            >
+              {person.name || $t('add_a_name')}
+            </button>
+          {:else}
+            <p class="w-40 truncate font-medium">{person.name || $t('person')}</p>
+          {/if}
+          <p class="text-sm text-gray-500 dark:text-gray-400">
+            {$t('assets_count', { values: { count: statistics.assets } })}
+          </p>
+          {#if featureFlagsManager.value.peopleStatistics}
+            <p class="text-sm text-gray-500 dark:text-gray-400">
+              {$t('faces_count', { values: { count: statistics.faces } })}
+            </p>
+          {/if}
+          {#if person.birthDate}
+            <p class="text-sm text-gray-500 dark:text-gray-400">
+              {$t('person_birthdate', {
+                values: {
+                  date: DateTime.fromISO(person.birthDate).toLocaleString(
+                    {
+                      month: 'numeric',
+                      day: 'numeric',
+                      year: 'numeric',
+                    },
+                    { locale: $locale },
+                  ),
+                },
+              })}
+            </p>
+          {/if}
+        </div>
+      </section>
+    </div>
+    {#if isEditingName}
+      <div class="absolute z-1 w-64 sm:w-96">
+        {#if isSearchingPeople}
+          <div
+            class="flex h-14 place-items-center rounded-b-lg border border-gray-400 bg-gray-200 p-2 dark:border-immich-dark-gray dark:bg-gray-700"
+          >
+            <div class="flex w-full place-items-center">
+              <LoadingSpinner />
+            </div>
+          </div>
+        {:else}
+          <div bind:this={suggestionContainer}>
+            {#each suggestedPeople as suggestedPerson, index (suggestedPerson.id)}
+              <button
+                type="button"
+                class="flex h-14 w-full place-items-center border border-gray-200 bg-gray-100 p-2 hover:bg-gray-300 focus:bg-gray-300 dark:border-immich-dark-gray dark:bg-gray-700 hover:dark:bg-[#232932] focus:dark:bg-[#232932] {index ===
+                suggestedPeople.length - 1
+                  ? 'rounded-b-lg border-b'
+                  : ''}"
+                aria-label={suggestedPerson.name}
+                onclick={() => void selectSuggestedPerson(suggestedPerson)}
+              >
+                <ImageThumbnail
+                  circle
+                  shadow
+                  url={getSpacePersonThumbnailUrl(suggestedPerson)}
+                  altText={suggestedPerson.name}
+                  widthStyle="2rem"
+                  heightStyle="2rem"
+                />
+                <p class="ms-4 text-gray-700 dark:text-gray-100">{suggestedPerson.name}</p>
+              </button>
+            {/each}
+          </div>
+        {/if}
+      </div>
+    {/if}
+  </div>
+
+  {#if isEditor}
+    <!-- Defence in depth, not the primary gate: the server already returns an empty page (`total: 0`)
+     to members below editor (loadSuggestionSummary above), which is what actually keeps this
+     hidden from viewers today. This client-side check exists so that a future relaxation of that
+     read gate ("let viewers see what is pending") does not also silently expose the review
+     action — it must be relaxed here explicitly, not by accident. -->
+    <PersonSuggestionBanner
+      person={suggestionPerson}
+      snoozeId={person.id}
+      total={suggestionTotal}
+      previews={suggestionPreviews}
+      referenceThumbnailUrl={thumbnailUrl}
+      onReview={openSuggestionReview}
+    />
+  {/if}
+{/snippet}
+
 <main
   class="relative z-0 flex h-dvh flex-col overflow-hidden px-2 pt-(--control-bar-height) md:px-6 md:pt-(--control-bar-height-md)"
 >
@@ -642,8 +793,7 @@
     <FilteredTimeline
       controller={filtered}
       chrome={action !== 'merge'}
-      searchResults={{ isShared: true }}
-      searchButton={false}
+      searchResults={{ isShared: true, space: { id: space.id, canWrite: isEditor }, header: personHeader }}
       implicitFilter
       emptyInTimeline
       surface
@@ -661,154 +811,7 @@
             space={{ id: space.id, canWrite: isEditor }}
             {...filtered.timelineProps}
           >
-            <div
-              class="relative p-4 pt-12 group-has-[[data-testid=filter-toolbar-root].flex]/person:max-md:pt-4 sm:px-6"
-              {@attach clickOutside({
-                onOutclick: () => void saveName(),
-                onEscape: cancelEditingName,
-              })}
-              {@attach listNavigation(suggestionContainer)}
-            >
-              <div class="flex flex-wrap items-center gap-4" data-testid="person-timeline-header">
-                <section class="flex w-fit place-items-center border-black" data-testid="person-timeline-identity">
-                  {#if isEditor}
-                    <button
-                      type="button"
-                      class="relative flex items-center justify-center text-start"
-                      aria-label={$t('edit_name')}
-                      onclick={startEditingName}
-                    >
-                      <ImageThumbnail
-                        circle
-                        shadow
-                        url={thumbnailUrl}
-                        altText={person.name}
-                        widthStyle="3.375rem"
-                        heightStyle="3.375rem"
-                      />
-                    </button>
-                  {:else}
-                    <div class="relative flex items-center justify-center">
-                      <ImageThumbnail
-                        circle
-                        shadow
-                        url={thumbnailUrl}
-                        altText={person.name}
-                        widthStyle="3.375rem"
-                        heightStyle="3.375rem"
-                      />
-                    </div>
-                  {/if}
-                  <div class="flex flex-col justify-center px-4 text-start text-primary">
-                    {#if isEditingName}
-                      <input
-                        bind:this={nameInput}
-                        bind:value={editedName}
-                        class="w-40 rounded-lg bg-gray-100 px-2 py-1 font-medium text-primary outline-hidden focus:ring-2 focus:ring-immich-primary sm:w-72 dark:bg-immich-dark-gray dark:focus:ring-immich-dark-primary"
-                        placeholder={$t('add_a_name')}
-                        aria-label={$t('edit_name')}
-                        oninput={() => void searchSpacePeople()}
-                        onkeydown={(event) => {
-                          if (event.key === 'Enter') {
-                            void saveName();
-                          } else if (event.key === 'Escape') {
-                            cancelEditingName();
-                          }
-                        }}
-                      />
-                    {:else if isEditor}
-                      <button
-                        type="button"
-                        class="w-40 truncate text-start font-medium"
-                        aria-label={$t('edit_name')}
-                        onclick={startEditingName}
-                      >
-                        {person.name || $t('add_a_name')}
-                      </button>
-                    {:else}
-                      <p class="w-40 truncate font-medium">{person.name || $t('person')}</p>
-                    {/if}
-                    <p class="text-sm text-gray-500 dark:text-gray-400">
-                      {$t('assets_count', { values: { count: statistics.assets } })}
-                    </p>
-                    {#if featureFlagsManager.value.peopleStatistics}
-                      <p class="text-sm text-gray-500 dark:text-gray-400">
-                        {$t('faces_count', { values: { count: statistics.faces } })}
-                      </p>
-                    {/if}
-                    {#if person.birthDate}
-                      <p class="text-sm text-gray-500 dark:text-gray-400">
-                        {$t('person_birthdate', {
-                          values: {
-                            date: DateTime.fromISO(person.birthDate).toLocaleString(
-                              {
-                                month: 'numeric',
-                                day: 'numeric',
-                                year: 'numeric',
-                              },
-                              { locale: $locale },
-                            ),
-                          },
-                        })}
-                      </p>
-                    {/if}
-                  </div>
-                </section>
-              </div>
-              {#if isEditingName}
-                <div class="absolute z-1 w-64 sm:w-96">
-                  {#if isSearchingPeople}
-                    <div
-                      class="flex h-14 place-items-center rounded-b-lg border border-gray-400 bg-gray-200 p-2 dark:border-immich-dark-gray dark:bg-gray-700"
-                    >
-                      <div class="flex w-full place-items-center">
-                        <LoadingSpinner />
-                      </div>
-                    </div>
-                  {:else}
-                    <div bind:this={suggestionContainer}>
-                      {#each suggestedPeople as suggestedPerson, index (suggestedPerson.id)}
-                        <button
-                          type="button"
-                          class="flex h-14 w-full place-items-center border border-gray-200 bg-gray-100 p-2 hover:bg-gray-300 focus:bg-gray-300 dark:border-immich-dark-gray dark:bg-gray-700 hover:dark:bg-[#232932] focus:dark:bg-[#232932] {index ===
-                          suggestedPeople.length - 1
-                            ? 'rounded-b-lg border-b'
-                            : ''}"
-                          aria-label={suggestedPerson.name}
-                          onclick={() => void selectSuggestedPerson(suggestedPerson)}
-                        >
-                          <ImageThumbnail
-                            circle
-                            shadow
-                            url={getSpacePersonThumbnailUrl(suggestedPerson)}
-                            altText={suggestedPerson.name}
-                            widthStyle="2rem"
-                            heightStyle="2rem"
-                          />
-                          <p class="ms-4 text-gray-700 dark:text-gray-100">{suggestedPerson.name}</p>
-                        </button>
-                      {/each}
-                    </div>
-                  {/if}
-                </div>
-              {/if}
-            </div>
-
-            {#if isEditor}
-              <!-- Defence in depth, not the primary gate: the server already returns an empty page (`total: 0`)
-               to members below editor (loadSuggestionSummary above), which is what actually keeps this
-               hidden from viewers today. This client-side check exists so that a future relaxation of that
-               read gate ("let viewers see what is pending") does not also silently expose the review
-               action — it must be relaxed here explicitly, not by accident. -->
-              <PersonSuggestionBanner
-                person={suggestionPerson}
-                snoozeId={person.id}
-                total={suggestionTotal}
-                previews={suggestionPreviews}
-                referenceThumbnailUrl={thumbnailUrl}
-                onReview={openSuggestionReview}
-              />
-            {/if}
+            {@render personHeader()}
 
             {#snippet empty()}
               <!-- Here, not in FilteredTimeline, so the person's name and photo stay above it. -->
@@ -835,14 +838,15 @@
 <header>
   {#if assetMultiSelectManager.selectionActive}
     <SelectionToolbar
-      {timelineManager}
+      timelineManager={filtered.showSearchResults ? undefined : timelineManager}
+      onSelectAll={filtered.onSelectAll}
       assetInteraction={assetMultiSelectManager}
       space={{ id: space.id, canWrite: isEditor, members }}
       downloadFilename={`${person.name || space.name || 'immich'}.zip`}
       onRemove={handleRemoveAssets}
       onFixIncorrectMatch={isEditor ? () => (isFixingMatch = true) : undefined}
-      onFavorite={(ids, isFavorite) => timelineManager.update(ids, (asset) => (asset.isFavorite = isFavorite))}
-      onArchive={(ids, visibility) => timelineManager.update(ids, (asset) => (asset.visibility = visibility))}
+      onFavorite={filtered.onFavorite}
+      onArchive={filtered.onArchive}
       onVisibilitySet={handleSetVisibility}
       onAssetDelete={handleAssetDelete}
       onUndoDelete={handleUndoAssetDelete}

@@ -643,3 +643,20 @@ describe('SEARCH_FILTER_DEBOUNCE_MS', () => {
     expect(SEARCH_FILTER_DEBOUNCE_MS).toBe(250);
   });
 });
+
+describe("buildSmartSearchParams on a person's page", () => {
+  const filters: FilterState = { ...baseFilters, personIds: ['bob'] };
+
+  it("keeps the page's person with the ones chosen in the panel", () => {
+    const params = buildSmartSearchParams({ query: 'beach', filters, scopePersonIds: ['ada'] });
+
+    expect(params.personIds).toEqual(['ada', 'bob']);
+  });
+
+  it('sends them as space people inside a space', () => {
+    const params = buildSmartSearchParams({ query: 'beach', filters, spaceId: 's1', scopePersonIds: ['ada'] });
+
+    expect(params.spacePersonIds).toEqual(['ada', 'bob']);
+    expect(params.personIds).toBeUndefined();
+  });
+});

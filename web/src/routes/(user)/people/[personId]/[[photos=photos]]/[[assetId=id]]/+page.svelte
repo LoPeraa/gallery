@@ -160,7 +160,7 @@
   });
 
   const handleUnmerge = () => {
-    timelineManager.removeAssets(assetMultiSelectManager.ownedAssets.map((a) => a.id));
+    filtered.onAssetDelete(assetMultiSelectManager.ownedAssets.map((a) => a.id));
     assetMultiSelectManager.clear();
     viewMode = PersonPageViewMode.VIEW_ASSETS;
   };
@@ -302,12 +302,12 @@
   };
 
   const handleDeleteAssets = async (assetIds: string[]) => {
-    timelineManager.removeAssets(assetIds);
+    filtered.onAssetDelete(assetIds);
     await updateAssetCount();
   };
 
   const handleUndoDeleteAssets = async (assets: TimelineAsset[]) => {
-    timelineManager.upsertAssets(assets);
+    filtered.onUndoDelete(assets);
     await updateAssetCount();
   };
 
@@ -326,8 +326,7 @@
   );
 
   const handleSetVisibility = (assetIds: string[]) => {
-    timelineManager.removeAssets(assetIds);
-    assetMultiSelectManager.clear();
+    filtered.onSetVisibility(assetIds);
   };
 
   const onPersonUpdate = async (response: PersonResponseDto) => {
@@ -347,7 +346,7 @@
     if (id !== person.id) {
       return;
     }
-    timelineManager.removeAssets([assetId]);
+    filtered.onAssetDelete([assetId]);
     await updateAssetCount();
   };
 
@@ -390,6 +389,124 @@
     : []}
 />
 
+<!-- Above the timeline, and above the results of a text search. -->
+{#snippet personHeader()}
+  {#if viewMode === PersonPageViewMode.VIEW_ASSETS}
+    <!-- Person information block -->
+    <div
+      class="relative p-4 pt-12 group-has-[[data-testid=filter-toolbar-root].flex]/person:max-md:pt-4 sm:px-6"
+      {@attach clickOutside({
+        onOutclick: handleCancelEditName,
+        onEscape: isEditingName ? handleCancelEditName : undefined,
+      })}
+      {@attach listNavigation(suggestionContainer)}
+    >
+      <div class="flex flex-wrap items-center gap-4" data-testid="person-timeline-header">
+        <section class="flex w-fit place-items-center border-black" data-testid="person-timeline-identity">
+          {#if isEditingName}
+            <EditNameInput
+              {person}
+              bind:suggestedPeople
+              name={person.name ?? ''}
+              bind:isSearchingPeople
+              isBusy={isRenaming}
+              onChange={handleNameChange}
+              {thumbnailData}
+            />
+          {:else}
+            <div class="relative">
+              <button
+                type="button"
+                class="flex items-center justify-center"
+                title={canEditSpacePerson ? $t('edit_name') : undefined}
+                onclick={() => (isEditingName = canEditSpacePerson)}
+              >
+                <div class="@container relative size-13.5">
+                  <ImageThumbnail
+                    circle
+                    shadow
+                    url={thumbnailData}
+                    altText={person.name}
+                    widthStyle="100%"
+                    hidden={person.isHidden}
+                  />
+                  <PersonIndicator {person} />
+                </div>
+                <div class="flex flex-col justify-center px-4 text-start text-primary">
+                  <p class="w-40 truncate font-medium">
+                    {person.name || (canEditSpacePerson ? $t('add_a_name') : $t('person'))}
+                  </p>
+                  <p class="text-sm text-gray-500 dark:text-gray-400">
+                    {$t('assets_count', { values: { count: numberOfAssets } })}
+                  </p>
+                  {#if featureFlagsManager.value.peopleStatistics}
+                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                      {$t('faces_count', { values: { count: data.statistics.faces } })}
+                    </p>
+                  {/if}
+                  {#if person.birthDate}
+                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                      {$t('person_birthdate', {
+                        values: {
+                          date: DateTime.fromISO(person.birthDate).toLocaleString(
+                            {
+                              month: 'numeric',
+                              day: 'numeric',
+                              year: 'numeric',
+                            },
+                            { locale: $locale },
+                          ),
+                        },
+                      })}
+                    </p>
+                  {/if}
+                </div>
+              </button>
+            </div>
+          {/if}
+        </section>
+      </div>
+      {#if isEditingName}
+        <div class="absolute z-1 w-64 sm:w-96">
+          {#if isSearchingPeople}
+            <div
+              class="flex h-14 place-items-center rounded-b-lg border border-gray-400 bg-gray-200 p-2 dark:border-immich-dark-gray dark:bg-gray-700"
+            >
+              <div class="flex w-full place-items-center">
+                <LoadingSpinner />
+              </div>
+            </div>
+          {:else}
+            <div bind:this={suggestionContainer}>
+              {#each suggestedPeople as person, index (person.id)}
+                <button
+                  type="button"
+                  class="flex h-14 w-full place-items-center border border-gray-200 bg-gray-100 p-2 hover:bg-gray-300 focus:bg-gray-300 dark:border-immich-dark-gray dark:bg-gray-700 hover:dark:bg-[#232932] focus:dark:bg-[#232932] {index ===
+                  suggestedPeople.length - 1
+                    ? 'rounded-b-lg border-b'
+                    : ''}"
+                  onclick={() => handleSuggestPeople(person)}
+                >
+                  <ImageThumbnail
+                    circle
+                    shadow
+                    url={getGlobalPersonThumbnailUrl(person)}
+                    altText={person.name}
+                    widthStyle="2rem"
+                    heightStyle="2rem"
+                  />
+                  <p class="ms-4 text-gray-700 dark:text-gray-100">{person.name}</p>
+                </button>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
+    </div>
+    <PersonSuggestions {person} {canEditSpacePerson} {thumbnailData} onConfirmed={refreshThumbnail} />
+  {/if}
+{/snippet}
+
 <main
   class="relative z-0 flex h-dvh flex-col overflow-hidden px-2 pt-(--control-bar-height) md:px-6 md:pt-(--control-bar-height-md)"
   {@attach scrollMemoryClearer({
@@ -405,8 +522,7 @@
     <FilteredTimeline
       controller={filtered}
       chrome={viewMode === PersonPageViewMode.VIEW_ASSETS}
-      searchResults={{ isShared: false }}
-      searchButton={false}
+      searchResults={{ isShared: false, header: personHeader }}
       implicitFilter
       emptyInTimeline
       surface
@@ -423,120 +539,7 @@
             onEscape={handleEscape}
             {...filtered.timelineProps}
           >
-            {#if viewMode === PersonPageViewMode.VIEW_ASSETS}
-              <!-- Person information block -->
-              <div
-                class="relative p-4 pt-12 group-has-[[data-testid=filter-toolbar-root].flex]/person:max-md:pt-4 sm:px-6"
-                {@attach clickOutside({
-                  onOutclick: handleCancelEditName,
-                  onEscape: isEditingName ? handleCancelEditName : undefined,
-                })}
-                {@attach listNavigation(suggestionContainer)}
-              >
-                <div class="flex flex-wrap items-center gap-4" data-testid="person-timeline-header">
-                  <section class="flex w-fit place-items-center border-black" data-testid="person-timeline-identity">
-                    {#if isEditingName}
-                      <EditNameInput
-                        {person}
-                        bind:suggestedPeople
-                        name={person.name ?? ''}
-                        bind:isSearchingPeople
-                        isBusy={isRenaming}
-                        onChange={handleNameChange}
-                        {thumbnailData}
-                      />
-                    {:else}
-                      <div class="relative">
-                        <button
-                          type="button"
-                          class="flex items-center justify-center"
-                          title={canEditSpacePerson ? $t('edit_name') : undefined}
-                          onclick={() => (isEditingName = canEditSpacePerson)}
-                        >
-                          <div class="@container relative size-13.5">
-                            <ImageThumbnail
-                              circle
-                              shadow
-                              url={thumbnailData}
-                              altText={person.name}
-                              widthStyle="100%"
-                              hidden={person.isHidden}
-                            />
-                            <PersonIndicator {person} />
-                          </div>
-                          <div class="flex flex-col justify-center px-4 text-start text-primary">
-                            <p class="w-40 truncate font-medium">
-                              {person.name || (canEditSpacePerson ? $t('add_a_name') : $t('person'))}
-                            </p>
-                            <p class="text-sm text-gray-500 dark:text-gray-400">
-                              {$t('assets_count', { values: { count: numberOfAssets } })}
-                            </p>
-                            {#if featureFlagsManager.value.peopleStatistics}
-                              <p class="text-sm text-gray-500 dark:text-gray-400">
-                                {$t('faces_count', { values: { count: data.statistics.faces } })}
-                              </p>
-                            {/if}
-                            {#if person.birthDate}
-                              <p class="text-sm text-gray-500 dark:text-gray-400">
-                                {$t('person_birthdate', {
-                                  values: {
-                                    date: DateTime.fromISO(person.birthDate).toLocaleString(
-                                      {
-                                        month: 'numeric',
-                                        day: 'numeric',
-                                        year: 'numeric',
-                                      },
-                                      { locale: $locale },
-                                    ),
-                                  },
-                                })}
-                              </p>
-                            {/if}
-                          </div>
-                        </button>
-                      </div>
-                    {/if}
-                  </section>
-                </div>
-                {#if isEditingName}
-                  <div class="absolute z-1 w-64 sm:w-96">
-                    {#if isSearchingPeople}
-                      <div
-                        class="flex h-14 place-items-center rounded-b-lg border border-gray-400 bg-gray-200 p-2 dark:border-immich-dark-gray dark:bg-gray-700"
-                      >
-                        <div class="flex w-full place-items-center">
-                          <LoadingSpinner />
-                        </div>
-                      </div>
-                    {:else}
-                      <div bind:this={suggestionContainer}>
-                        {#each suggestedPeople as person, index (person.id)}
-                          <button
-                            type="button"
-                            class="flex h-14 w-full place-items-center border border-gray-200 bg-gray-100 p-2 hover:bg-gray-300 focus:bg-gray-300 dark:border-immich-dark-gray dark:bg-gray-700 hover:dark:bg-[#232932] focus:dark:bg-[#232932] {index ===
-                            suggestedPeople.length - 1
-                              ? 'rounded-b-lg border-b'
-                              : ''}"
-                            onclick={() => handleSuggestPeople(person)}
-                          >
-                            <ImageThumbnail
-                              circle
-                              shadow
-                              url={getGlobalPersonThumbnailUrl(person)}
-                              altText={person.name}
-                              widthStyle="2rem"
-                              heightStyle="2rem"
-                            />
-                            <p class="ms-4 text-gray-700 dark:text-gray-100">{person.name}</p>
-                          </button>
-                        {/each}
-                      </div>
-                    {/if}
-                  </div>
-                {/if}
-              </div>
-              <PersonSuggestions {person} {canEditSpacePerson} {thumbnailData} onConfirmed={refreshThumbnail} />
-            {/if}
+            {@render personHeader()}
 
             {#snippet empty()}
               <!-- Here, not in FilteredTimeline, so the person's name and photo stay above it. -->
@@ -563,7 +566,11 @@
       <CommandPaletteDefaultProvider name={$t('assets')} actions={Object.values(Actions)} />
       <ActionButton action={Actions.CreateSharedLink} />
 
-      <SelectAllAction {timelineManager} assetInteraction={assetMultiSelectManager} />
+      <SelectAllAction
+        {timelineManager}
+        assetInteraction={assetMultiSelectManager}
+        onSelectAll={filtered.onSelectAll}
+      />
 
       <ActionButton action={Actions.AddToAlbum} />
       <ActionButton action={Actions.Favorite} />
