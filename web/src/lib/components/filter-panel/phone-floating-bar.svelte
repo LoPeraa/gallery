@@ -30,10 +30,10 @@
   const phoneBar = getPhoneBar();
   const phone = usePhoneViewport();
   const filters = $derived(phone.current ? phoneBar?.filters : undefined);
-  // Albums and spaces search inside themselves. Photos has the top bar already.
+  // Albums, spaces and people search inside themselves. Photos has the top bar already.
   const searchable = $derived(
     phone.current &&
-      /\/albums\/|^\/spaces\//.test(page.url.pathname) &&
+      /\/albums\/|^\/(spaces|people)\//.test(page.url.pathname) &&
       getSearchablePageState(new URL(page.url.href)).isSearchable,
   );
   const hasPill = $derived(grouping !== undefined && onGroupingChange !== undefined);

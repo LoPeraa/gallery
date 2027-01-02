@@ -46,12 +46,21 @@ export function getSearchablePageBasePath(pathname: string): string | null {
     return albumBasePath(parts, '/albums', 1);
   }
 
+  // A person's page searches that person's photos; its URL has the shape of an album's.
+  if (parts[0] === 'people') {
+    return albumBasePath(parts, '/people', 1);
+  }
+
   if (parts[0] !== 'spaces' || parts[1] === undefined) {
     return null;
   }
 
   if (parts[2] === 'albums') {
     return albumBasePath(parts, `/spaces/${parts[1]}/albums`, 3);
+  }
+
+  if (parts[2] === 'people') {
+    return albumBasePath(parts, `/spaces/${parts[1]}/people`, 3);
   }
 
   if (parts.length === 2) {

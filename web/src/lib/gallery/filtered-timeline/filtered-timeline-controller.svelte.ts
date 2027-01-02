@@ -29,6 +29,7 @@ import { isEnabled } from '#lib/utils.ts';
 import { withNameCapture } from '#lib/utils/filter-name-capture.ts';
 import { resolveFilterNames } from '#lib/utils/filter-name-resolution.ts';
 import { buildFilterStateUrl, isFilterStateUrlUnchanged, withoutAtParam } from '#lib/utils/filter-target.ts';
+import { isSamePerson } from '#lib/utils/person-filter-config.ts';
 import { handlePhotosRemoveFilter } from '#lib/utils/photos-filter-options.ts';
 import {
   removeSearchResults,
@@ -69,7 +70,12 @@ const currentPageUrl = () => new URL(page.url.href);
 const resolvePageUrl = (href: string) => new URL(href, page.url.href);
 
 /** The route's smart-search scope; the keys match `SmartSearchResults`' props. */
-export type SmartSearchScope = { withSharedSpaces?: boolean; spaceId?: string; albumIds?: string[] };
+export type SmartSearchScope = {
+  withSharedSpaces?: boolean;
+  spaceId?: string;
+  albumIds?: string[];
+  scopePersonIds?: string[];
+};
 
 type TimeBucket = { timeBucket: string; count: number };
 
@@ -677,7 +683,11 @@ export class FilteredTimelineController {
         // empty library and would hide every section. Rejecting keeps the last good facets.
         throw new Error('smart-search facets unavailable');
       }
-      return mapSmartSearchFacetsToFilterSuggestions(facets, { spaceId: config.scope().spaceId });
+      const { spaceId, scopePersonIds = [] } = config.scope();
+      const suggestions = mapSmartSearchFacetsToFilterSuggestions(facets, { spaceId });
+      // The page's own person is in every result: not a filter to offer.
+      const people = suggestions.people.filter(({ id }) => scopePersonIds.every((scoped) => !isSamePerson(id, scoped)));
+      return { ...suggestions, people };
     };
     // Uncached on purpose: a second facet request would abort the page's in-flight one.
     const facetList = async (patch: Partial<FilterState>, list: 'cities' | 'cameraModels') => {

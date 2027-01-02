@@ -40,7 +40,7 @@ export const createPersonTimeline = ({ getPerson, getTimelineManager }: PersonTi
     getTimelineManager,
     urlMode: 'filter-state',
     hydrate: (url) => hydratePersonFilters(url, getFilterId()),
-    scope: () => ({ withSharedSpaces: true }),
+    scope: () => ({ withSharedSpaces: true, scopePersonIds: [getFilterId()] }),
     // No `userId`: the server owns this page's scope, which also reaches photos shared through an album.
     // `isPersonPage`: the person's page also lists the photos hidden from the timeline (#1464).
     timelineOptions: (filters) => ({
@@ -48,8 +48,9 @@ export const createPersonTimeline = ({ getPerson, getTimelineManager }: PersonTi
       isPersonPage: true,
     }),
     browseConfig: () => buildPersonFilterConfig(scope()),
-    collectTerms: (filters) => ({
+    collectTerms: (filters, query) => ({
       ...filterStateToSearchTerms(withPerson(filters, getFilterId())),
+      ...(query && { query }),
       visibility: AssetVisibility.Timeline,
       withSharedSpaces: true,
     }),
@@ -74,10 +75,13 @@ export const createSpacePersonTimeline = ({
     getTimelineManager,
     urlMode: 'filter-state',
     hydrate: (url) => hydratePersonFilters(url, getPersonId()),
-    scope: () => ({ spaceId: getSpaceId() }),
+    scope: () => ({ spaceId: getSpaceId(), scopePersonIds: [getPersonId()] }),
     // `spacePersonIds` for everybody: the server ignores a lone `spacePersonId` once the list is set.
     timelineOptions: (filters) => buildSpaceTimelineOptions(getSpaceId(), withPerson(filters, getPersonId())),
     browseConfig: () => buildPersonFilterConfig({ personId: getPersonId(), spaceId: getSpaceId() }),
-    collectTerms: (filters) => spaceSearchTerms(getSpaceId(), withPerson(filters, getPersonId())),
+    collectTerms: (filters, query) => ({
+      ...spaceSearchTerms(getSpaceId(), withPerson(filters, getPersonId())),
+      ...(query && { query }),
+    }),
     removeFilter: handleSpaceRemoveFilter,
   });
